@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.2.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.2.1 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -50,3 +50,7 @@ The portable root executable is a small C# launcher. It only starts the fixed re
 Git runs with an app-owned temporary configuration, no repository hooks, controlled LFS filters, no inherited credential helpers, host-scoped HTTPS credentials, and no redirect following. Uploaded software is not executed. Authentication is passed to child environments, not stored in remote URLs or argument strings. Git/LFS can write its own diagnostics and caches inside the temporary repository; forced exits can leave those files behind. Normal cleanup removes the temporary repository.
 
 There are no application-defined upload size/count maxima. The authenticated loopback API also has no fixed request-body ceiling for selected filenames; its secret and origin checks remain required. Actual system-resource exhaustion can still fail an operation.
+
+## Installed tool paths (0.2.1)
+
+Git and Git LFS are resolved to absolute installed paths before processing staged content. LFS filter commands also use the installed absolute executable path. Native child environments exclude working-directory executable lookup and relative PATH entries. This prevents selected files named `git.exe` or `git-lfs.exe` from being run as tools. A regression test stages non-executable files with those names and verifies installed Git, Git LFS, and the actual LFS clean filter still work. Version 0.2.0 was withdrawn during final validation; use 0.2.1.

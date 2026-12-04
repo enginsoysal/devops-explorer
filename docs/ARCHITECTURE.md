@@ -58,3 +58,5 @@ The app does not persist credentials, connection profiles, upload plans, or tran
 The authenticated loopback transport has no fixed selection-request byte ceiling, so selecting many filenames does not introduce a separate browser-only file-count restriction. Requests still require the per-launch secret, correct Host/Origin, and JSON content type.
 
 Only LFS object IDs found in the selected staged files are sent through `git lfs push --object-id`; the uploader does not scan unrelated history for LFS transfers. Batched Git object metadata avoids reading ordinary large blobs into Node memory. Git automatic maintenance is disabled inside the temporary repository. On Windows, the CLI bridge resolves the official Azure CLI Python runtime and passes arguments directly to it, avoiding batch-wrapper interpretation of filenames/arguments.
+
+Native tool executables are resolved from absolute installed PATH entries and called by absolute path. Git LFS filters use the same pinned executable. The native child PATH excludes relative entries and disables Windows implicit current-directory executable lookup. Staged programs cannot replace the uploader’s tools.

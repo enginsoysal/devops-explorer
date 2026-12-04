@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("DevOps Explorer")]
 [assembly: AssemblyCompany("Engin Soysal")]
 [assembly: AssemblyCopyright("Copyright 2026 Engin Soysal. MIT License.")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
+[assembly: AssemblyVersion("0.2.1.0")]
+[assembly: AssemblyFileVersion("0.2.1.0")]
 internal static class Launcher {
   [STAThread]
   private static void Main(string[] args) {

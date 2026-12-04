@@ -1,4 +1,4 @@
-# Quick start — DevOps Explorer 0.2.0
+# Quick start — DevOps Explorer 0.2.1
 
 ## Launch
 
@@ -67,7 +67,7 @@ Click **Cancel** while preparing or uploading. Cancellation is best effort; copy
 | Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
 | CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
 | Branch changed | Refresh, review the new destination state, then prepare again. |
-| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.2.0. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.2.1. |
 | Package version exists | Use a new version; versions are immutable. |
 | Git/Azure rejects the upload | Read the server error and check repository policy; see LARGE-UPLOADS.md. |
 | Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |

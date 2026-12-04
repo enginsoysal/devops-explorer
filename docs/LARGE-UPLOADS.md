@@ -1,6 +1,6 @@
 # Large installers, packages, and folders
 
-DevOps Explorer 0.2.0 has **no application-defined maximum file size, selection size, or file count**. Azure DevOps permissions, storage/transfer policies, network availability, and available local resources still apply. The previous 20 MiB / 40 MiB / 1,000-file rejection is removed.
+DevOps Explorer 0.2.1 has **no application-defined maximum file size, selection size, or file count**. Azure DevOps permissions, storage/transfer policies, network availability, and available local resources still apply. The previous 20 MiB / 40 MiB / 1,000-file rejection is removed.
 
 ## Automatic upload routing
 

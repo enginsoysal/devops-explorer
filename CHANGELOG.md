@@ -2,7 +2,13 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
-## 0.2.0 — 2026-12-04
+## 0.2.1 — 2026-12-04
+
+- Pin Git and Git LFS executables and filters to installed absolute paths, so uploaded files named `git.exe` or `git-lfs.exe` cannot be executed as tools.
+- Exclude working-directory executable lookup from native child processes and redact raw/Basic-encoded credentials in tool errors.
+- Withdraw 0.2.0 during final release validation; use 0.2.1.
+
+## 0.2.0 — 2026-12-04 (withdrawn before delivery)
 
 - Remove all application-defined upload file-size, total-size, and selected-file-count caps.
 - Automatically use isolated native Git for large or attribute-aware uploads, with explicit Git LFS confirmation for files from 50 MiB.

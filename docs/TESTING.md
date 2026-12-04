@@ -1,5 +1,11 @@
 # Testing
 
+## 0.2.1 final validation
+
+23 automated tests passed on Windows x64, including a real regression test with staged files named `git.exe` and `git-lfs.exe`. The installed Git tool, installed Git LFS tool, and actual LFS clean filter worked from that directory without executing the staged files. The build, desktop UI, large-upload review choices, browser UI, and audit (0 reported vulnerabilities) passed.
+
+The final pinned-tool implementation also passed the authorized live native upload test: 1,002 files, a 51 MiB binary, exact source SHA-256 in the remote LFS pointer, fresh resolved-content download with the same size/hash, and rejection of a stale reviewed branch head. The earlier 0.2.0 release was withdrawn during final validation; use 0.2.1.
+
 ## 0.2.0 validation
 
 On 2026-12-04, 22 automated tests passed. They include alphabetical sorting across API pages, natural numeric/case-insensitive ordering, native Git credential/path boundaries, batched LFS pointer parsing, and real Git lookup of filenames containing spaces and brackets. The TypeScript/Vite build and dependency audit passed (0 reported vulnerabilities).

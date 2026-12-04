@@ -4,15 +4,44 @@ const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { organization, remotePath, inside, ZERO } = require('./core.cjs');
 const LFS_THRESHOLD = 50 * 1024 * 1024;
+let gitPathPromise,lfsPathPromise;
+async function findOnPath(name){
+  for(const entry of (process.env.PATH||process.env.Path||'').split(path.delimiter)){
+    const directory=entry.replace(/^"|"$/g,'');if(!path.isAbsolute(directory))continue;
+    const candidate=path.join(directory,name);
+    try{if((await fs.stat(candidate)).isFile())return await fs.realpath(candidate);}catch{}
+  }
+  return null;
+}
+function resolveGit(){
+  return gitPathPromise??=(async()=>{
+    const found=await findOnPath(process.platform==='win32'?'git.exe':'git');
+    if(!found)throw new Error('Install Git for Windows with Git LFS and restart the app.');return found;
+  })();
+}
+function resolveLfs(){
+  return lfsPathPromise??=(async()=>{
+    const found=await findOnPath(process.platform==='win32'?'git-lfs.exe':'git-lfs');if(found)return found;
+    const git=await resolveGit();
+    const execPath=(await runGit(['--exec-path'])).output.trim();
+    for(const candidate of [path.join(path.dirname(git),'git-lfs.exe'),path.join(execPath,'git-lfs.exe'),path.resolve(execPath,'../../bin/git-lfs.exe')]){
+      try{if((await fs.stat(candidate)).isFile())return await fs.realpath(candidate);}catch{}
+    }
+    throw new Error('Install Git LFS for your Git installation and restart the app.');
+  })();
+}
+async function resolveTools(){return{git:await resolveGit(),lfs:await resolveLfs()};}
 
 function safeGitPath(value) {
   const result = remotePath(value).slice(1);
   if (!result || result.split('/').some(part => /^\.git[. ]*$/i.test(part) || /^git~\d[. ]*$/i.test(part) || part.includes(':'))) throw new Error('A destination path would overlap Git metadata or is invalid on Windows.');
   return result;
 }
-function gitEnvironment(base, org, token, bearer, remote, temporary) {
+function gitEnvironment(base, org, token, bearer, remote, temporary, tools) {
+  if(!tools||!path.isAbsolute(tools.git)||!path.isAbsolute(tools.lfs))throw new Error('Git tools must be resolved to installed absolute paths.');
   const env = { ...base };
-  for (const key of Object.keys(env)) if (/^GIT_|^GCM_|^SSH_ASKPASS$/i.test(key)) delete env[key];
+  for (const key of Object.keys(env)) if (/^GIT_|^GCM_|^SSH_ASKPASS$|^PATH$/i.test(key)) delete env[key];
+  const lfsCommand="'"+tools.lfs.replaceAll('\\','/').replaceAll("'","'\\''")+"'";
   const settings = {
     [`http.https://dev.azure.com/${encodeURIComponent(organization(org))}/.extraheader`]: bearer ? `AUTHORIZATION: bearer ${token}` : `AUTHORIZATION: basic ${Buffer.from(':'+token).toString('base64')}`,
     'http.followRedirects': 'false', 'credential.helper': '', 'credential.interactive': 'false',
@@ -21,19 +50,23 @@ function gitEnvironment(base, org, token, bearer, remote, temporary) {
     'commit.gpgsign': 'false', 'user.name': 'DevOps Explorer', 'user.email': 'devops-explorer@users.noreply.github.com',
     'gc.auto': '0', 'maintenance.auto': 'false', 'fetch.writeCommitGraph': 'false',
     'protocol.allow': 'never', 'protocol.https.allow': 'always',
-    'filter.lfs.clean': 'git-lfs clean -- %f', 'filter.lfs.smudge': 'git-lfs smudge -- %f',
-    'filter.lfs.process': 'git-lfs filter-process', 'filter.lfs.required': 'true',
+    'filter.lfs.clean': lfsCommand+' clean -- %f', 'filter.lfs.smudge': lfsCommand+' smudge -- %f',
+    'filter.lfs.process': lfsCommand+' filter-process', 'filter.lfs.required': 'true',
     'lfs.url': remote+'/info/lfs', 'lfs.pushurl': remote+'/info/lfs'
   };
   Object.assign(env,{GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:path.join(temporary,'empty-config'),GIT_TERMINAL_PROMPT:'0',GIT_LFS_SKIP_SMUDGE:'1',GIT_LITERAL_PATHSPECS:'1',GIT_CONFIG_COUNT:String(Object.keys(settings).length)});
+  env.NoDefaultCurrentDirectoryInExePath='1';
+  env.PATH=[path.dirname(tools.git),path.dirname(tools.lfs),...(base.PATH||base.Path||'').split(path.delimiter).map(p=>p.replace(/^"|"$/g,'')).filter(p=>path.isAbsolute(p))].join(path.delimiter);
   Object.entries(settings).forEach(([key,value],i)=>{env['GIT_CONFIG_KEY_'+i]=key;env['GIT_CONFIG_VALUE_'+i]=value;});
   return env;
 }
-function runGit(args, {cwd,env=process.env,signal,input,onLine,token='',codes=[0]}={}) {
+async function runGit(args, {cwd,env=process.env,signal,input,onLine,token='',codes=[0]}={}) {
+  const executable=args[0]==='lfs'?await resolveLfs():await resolveGit();
+  if(args[0]==='lfs')args=args.slice(1);
   return new Promise((resolve,reject)=>{
-    const child=spawn('git',args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
+    const child=spawn(executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
     let output=[],error='';
-    const redact=text=>text.split(token||'\0').join(token?'[redacted]':'\0').replace(/(https?:\/\/[^\s?]+)\?[^\s]+/g,'$1?[redacted]');
+    const redact=text=>[token,token?Buffer.from(':'+token).toString('base64'):''].filter(Boolean).reduce((value,secret)=>value.split(secret).join('[redacted]'),text).replace(/(https?:\/\/[^\s?]+)\?[^\s]+/g,'$1?[redacted]');
     child.stdout.on('data',chunk=>output.push(chunk));
     child.stderr.on('data',chunk=>{const line=redact(chunk.toString());error=(error+line).slice(-6000);onLine?.(line.trim().slice(-300));});
     const cancel=()=>{
@@ -77,10 +110,11 @@ async function indexPointers(git, paths) {
 }
 
 async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=true}) {
+  const tools=await resolveTools();
   const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'devops-explorer-git-'));
   const repository=path.join(temporary,'repository');
   const remote=`https://dev.azure.com/${encodeURIComponent(organization(plan.organization))}/${encodeURIComponent(plan.project)}/_git/${encodeURIComponent(plan.repo)}`;
-  const env=gitEnvironment(process.env,plan.organization,token,bearer,remote,temporary);
+  const env=gitEnvironment(process.env,plan.organization,token,bearer,remote,temporary,tools);
   try {
     await fs.mkdir(repository);await fs.mkdir(path.join(temporary,'empty-hooks'));await fs.writeFile(path.join(temporary,'empty-config'),'');
     const git=(args,extra={})=>runGit(args,{cwd:repository,env,signal,token,onLine:line=>{if(line)progress({phase:'uploading',bytes:0,total:plan.bytes,message:line});},...extra});
@@ -150,4 +184,4 @@ async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=
     if(path.dirname(temporary)===os.tmpdir()&&path.basename(temporary).startsWith('devops-explorer-git-'))await fs.rm(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:200}).catch(()=>{});
   }
 }
-module.exports={LFS_THRESHOLD,safeGitPath,gitEnvironment,runGit,checkNativeGit,nativeGitUpload,indexPointers};
+module.exports={LFS_THRESHOLD,safeGitPath,gitEnvironment,runGit,checkNativeGit,nativeGitUpload,indexPointers,resolveTools};
