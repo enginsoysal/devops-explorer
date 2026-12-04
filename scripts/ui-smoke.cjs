@@ -72,7 +72,17 @@ const { startWebServer } = require('../electron/web-server.cjs');
   } finally {
     await browser?.close();
     if (web) {web.server.closeAllConnections();await new Promise(r=>web.server.close(r));}
-    await app?.close();
+    if (app) {
+      let timeout;
+      const closing=app.close();
+      await Promise.race([closing,new Promise(resolve=>{timeout=setTimeout(()=>{
+        // Windows can leave Electron's debug wrapper waiting after the window has closed.
+        const child=app.process();
+        try { require('node:child_process').execFileSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'}); } catch {}
+        resolve();
+      },10000);})]);
+      clearTimeout(timeout);
+    }
     await fs.rm(root,{recursive:true,force:true});
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});

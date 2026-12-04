@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.1.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.1.1 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -38,3 +38,9 @@ Use the repository's private vulnerability reporting feature if available, or co
 ## Dependencies
 
 The main process uses Node.js built-ins and Electron. The UI bundles React (MIT) and Lucide icons (ISC). These dependencies retain their own open-source licenses; DevOps Explorer's code is MIT. Build tools are development dependencies. See `package-lock.json`, `THIRD_PARTY_NOTICES.md`, and the Electron/Chromium license files shipped in the portable distribution. Run `npm audit` before each release; an empty report is not a comprehensive security review.
+
+## 0.1.1 authentication and launcher
+
+Tenant discovery is unauthenticated and validates the returned tenant identifier. Explicit Microsoft sign-in uses Azure CLI and therefore updates its normal persistent sign-in cache; the app itself still does not persist tokens. Publishing uses the same session token as browsing.
+
+The portable root executable is a small C# launcher. It only starts the fixed relative `app/DevOps Explorer.exe` path and optionally forwards the fixed `--web` switch. Keep the complete distribution together in a trusted folder; replacing its runtime executable can change what the launcher runs. Both launcher and runtime remain unsigned.

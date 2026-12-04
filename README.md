@@ -2,7 +2,7 @@
 
 **A straightforward, two-pane file uploader for Azure DevOps.** Local files on the left. Your destination on the right. Review, upload, done.
 
-DevOps Explorer is fully open source under the [MIT License](LICENSE). Version **0.1.0** focuses on file transfers, without an editor, telemetry, ads, or an installed background service.
+DevOps Explorer is fully open source under the [MIT License](LICENSE). Version **0.1.1** focuses on file transfers, without an editor, telemetry, ads, or an installed background service.
 
 ![DevOps Explorer desktop interface](docs/images/desktop.png)
 
@@ -10,7 +10,7 @@ DevOps Explorer is fully open source under the [MIT License](LICENSE). Version *
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/enginsoysal/devops-explorer/releases).
 2. Verify its SHA-256 hash against the release's `SHA256SUMS.txt`.
-3. Extract the **entire** ZIP. Run `DevOps Explorer.exe` for the desktop window, or `Open in browser.cmd` for the local browser interface.
+3. Extract the **entire** ZIP. Run `DevOps Explorer.exe` for the desktop window, or `tools/Open in browser.cmd` for the local browser interface.
 4. Connect to your Azure DevOps organization, choose a local folder and destination, select items, and click **Review upload**.
 
 See the [quick start](docs/QUICKSTART.md) for authentication and the complete upload workflow.
@@ -21,7 +21,7 @@ See the [quick start](docs/QUICKSTART.md) for authentication and the complete up
 
 | Desktop | Local browser mode |
 | --- | --- |
-| Run `DevOps Explorer.exe`. | Run `Open in browser.cmd`. |
+| Run `DevOps Explorer.exe`. | Run `tools/Open in browser.cmd`. |
 | Native application window. | Interface opens in your default browser. |
 | Close the window to exit. | Click **Stop app** to shut down the local process before closing the tab. |
 
@@ -39,7 +39,7 @@ Browser mode is **local**, not a hosted website. It binds to `127.0.0.1` on a ra
 - Concurrent branch changes are rejected using the original commit ID.
 - Empty repositories are initialized on their default branch.
 
-Git uploads are deliberately limited to **1,000 files, 20 MiB per file, and 40 MiB total**. Use Artifacts for large application packages. Protected branches may require a pull request; pull request creation is not included in 0.1.0.
+Git uploads are deliberately limited to **1,000 files, 20 MiB per file, and 40 MiB total**. Use Artifacts for large application packages. Protected branches may require a pull request; pull request creation is not included in 0.1.1.
 
 ### Azure Artifacts (Universal Packages)
 
@@ -54,7 +54,7 @@ The app does not execute uploaded scripts or installers. Azure CLI may download 
 
 ## Authentication
 
-- **Existing Azure CLI sign-in:** run `az login` beforehand. The app obtains an Azure DevOps access token from that sign-in. Artifacts publishing uses the CLI's existing credentials.
+- **Existing Azure CLI sign-in:** uses a cached sign-in for the organization’s detected tenant. Choose **Sign in / switch Microsoft account** to sign in with a different work account. Artifacts publishing uses the same validated credential as browsing.
 - **Personal Access Token:** paste a PAT with the minimum required scopes. The app retains it only for the current session and clears its UI field after connecting.
 
 Project discovery needs permission to view projects. Repos uploads need **Code: Read & write**; package publishing needs **Packaging: Read & write**, the relevant feed role, and organization/project access. See [authentication](docs/AUTHENTICATION.md). There is no embedded password login or persistent token vault in this release.
@@ -86,6 +86,8 @@ npm run package
 
 The ZIP is generated in `release/`. Dependencies are pinned in `package.json` and `package-lock.json`. `npm ci` downloads the Electron runtime from the official release distribution. Packaging tools are development dependencies; the shipped main process has no third-party Node dependencies.
 
+The root contains only `DevOps Explorer.exe`. Runtime files are grouped in `app/`, documentation in `docs/`, and the browser launcher in `tools/`. Extract 0.1.1 into a fresh folder instead of overlaying 0.1.0. The small root launcher uses the .NET Framework 4.x included with Windows 10/11; its source is in `launcher/Launcher.cs`.
+
 The portable download includes Electron's Chromium/Node runtime, so it is substantially larger than the uploader's own code. It does not install additional services or bundled offers. The original icon can be regenerated with `npm run icon` using Node built-ins.
 
 `npm run dev` starts the interface-only Vite preview. It does **not** enable transfers. Use `npm run build` followed by `npm start` or `npm run web` for the working application.
@@ -105,7 +107,7 @@ All documentation is maintained in English. Any behavior change must update the 
 
 ## Current boundaries
 
-- Azure DevOps Services only; no on-premises Azure DevOps Server, TFVC, GitHub destination, or generic FTP/SFTP connection in 0.1.0.
+- Azure DevOps Services only; no on-premises Azure DevOps Server, TFVC, GitHub destination, or generic FTP/SFTP connection in 0.1.1.
 - Uploads only: no downloads, remote delete, rename, editor, background sync, or cross-repository copying.
 - One active transfer at a time; transfer results are session-only. No automatic retry or byte-level resume.
 - Git LFS filters are not applied by this REST uploader. Use Artifacts or a Git/LFS client for files that must be stored through LFS.

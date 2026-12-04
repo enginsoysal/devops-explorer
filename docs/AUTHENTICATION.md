@@ -1,35 +1,37 @@
 # Authentication
 
+## Microsoft account and tenant selection (0.1.1)
+
+Each Azure DevOps organization belongs to a Microsoft Entra tenant. Your default Azure CLI account/tenant can work for one organization and fail for another. Version 0.1.1 detects the organization's tenant from an unauthenticated Azure DevOps challenge and explicitly requests a token for that tenant. The discovery request sends no Azure credentials and does not follow redirects.
+
+Choose one of these sign-in methods:
+
+- **Existing Azure CLI sign-in:** uses a cached identity for the detected tenant. It does not silently fall back to the default tenant.
+- **Sign in / switch Microsoft account:** runs Microsoft sign-in through `az login --tenant <detected-tenant> --allow-no-subscriptions`. Complete the Microsoft account picker and MFA using the work account authorized for the organization. This is an explicit interactive operation and updates Azure CLI's normal sign-in cache/default context.
+- **Personal Access Token:** use a PAT created for the selected organization, subject to your company's policies.
+
+The **Tenant (optional)** field overrides detection with a tenant GUID or domain. An Azure subscription is not required merely to access Azure DevOps. Account membership, guest invitations, Conditional Access, device compliance, MFA, and organization restrictions remain enforced by Microsoft. The application cannot bypass them.
+
+If the organization rejects a valid token, choose account switching rather than repeatedly reconnecting the same cached identity. The error now distinguishes organization/account access from a generic expired-token message. Tenant discovery is a best-effort service challenge; if unavailable, specify the tenant explicitly or use a PAT.
+
 ## Personal Access Tokens
 
-Create a PAT in Azure DevOps **User settings → Personal access tokens**. Use a short expiry and select the intended organization.
-
-Minimum functional access depends on destination and organizational policy:
+Create a short-lived PAT through Azure DevOps **User settings → Personal access tokens**. Minimum access depends on organizational policy:
 
 - Project discovery: project read permission and, where required, **Project and Team: Read**.
 - Git browsing/upload: **Code: Read & write**, plus repository read/contribute rights.
-- Universal Package browsing/publishing: **Packaging: Read & write**, plus the feed's publisher/contributor role.
+- Universal Package browsing/publishing: **Packaging: Read & write**, plus feed publisher/contributor rights.
 
-The app does not need organization administrator access. It cannot grant permissions or bypass branch protection.
+No organization administrator access is required. The app does not save PATs in settings, browser storage, or logs. It clears the input after successful connection and retains the credential in backend memory for the session. Managed-runtime memory clearing is not guaranteed secure erase.
 
-The token is sent over HTTPS only to the official Azure DevOps hosts constructed by the app. It is not stored in a settings file, browser local storage, repository, or log by DevOps Explorer. It is cleared on disconnect and exit, though memory clearing in a managed runtime is not a guaranteed secure erase.
+## Consistent publishing identity
 
-For Artifacts, the token is passed to the official Azure CLI child process using `AZURE_DEVOPS_EXT_PAT`, not as a command-line argument. Child processes necessarily receive that credential for the duration of publishing. The app disables Azure CLI telemetry collection in those child processes. Other CLI configuration and credentials may already exist on the user's computer.
+Both PATs and Microsoft Entra access tokens are passed to Azure CLI publishing through its `AZURE_DEVOPS_EXT_PAT` environment variable. This makes package publishing use the same validated credential as browsing, rather than a different cached CLI identity. Credentials are not command-line arguments. Child processes necessarily receive the credential during publishing. Azure CLI telemetry collection is disabled in these child processes.
 
-## Existing Azure CLI sign-in
-
-The app runs the equivalent of:
-
-```powershell
-az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798
-```
-
-The returned Entra token stays in backend memory. Run `az login` beforehand in the correct tenant. Tokens expire; reconnect when required. Authentication is not refreshed silently in 0.1.0.
-
-Artifacts publishing uses Azure CLI's existing Azure DevOps credentials. If an environment variable or previously stored DevOps PAT is configured externally, Azure CLI may use it instead of your Entra identity. Ensure your CLI configuration points to the intended identity. Use PAT mode when you need the app to pass an explicit credential for both browsing and publishing.
+The application does not implement credential persistence. Azure CLI separately manages its own sign-in cache and ArtifactTool cache, including after an explicit interactive sign-in. Tokens expire; reconnect when required.
 
 ## Browser mode
 
-The local server listens only on `127.0.0.1`. Every API request requires a random per-launch secret, delivered in the launch URL fragment and kept in the tab's `sessionStorage`. That secret authorizes access to the local app; it is not an Azure credential. Do not share the launch URL. The fragment is removed from the visible URL after loading.
+The local server listens on `127.0.0.1` and requires a random per-launch secret, delivered in the launch URL fragment and stored in the tab's `sessionStorage`. That secret authorizes the local application; it is not an Azure credential. Do not share the launch URL. The fragment is removed after loading.
 
-Requests with a different Origin or Host are rejected. There is no wildcard CORS access. Azure access tokens and PATs are not returned by the backend. A user-entered PAT passes through the local browser request once, and its input field is cleared after connection.
+Host and Origin checks protect the local API; no wildcard CORS access is allowed. Azure credentials are not returned by the backend. A user-entered PAT passes through the local browser request once, and its input is cleared after connection.

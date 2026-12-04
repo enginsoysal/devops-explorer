@@ -2,6 +2,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
+const { cliCredential } = require('./auth.cjs');
 const { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, ZERO, id } = require('./core.cjs');
 
 const webMode = process.argv.includes('--web');
@@ -56,20 +57,30 @@ handler('local-choose', async () => {
   root = nextRoot; clearPlans(); return localList(root);
 });
 handler('local-list', async folder => { idle(); clearPlans(); return localList(folder || root); });
-handler('connect', async options => {
-  idle(); clearPlans();
+async function connectSession(options, signal) {
+  clearPlans();
   const org = organization(options.organization);
   let nextToken = String(options.token || '').trim(), bearer = false;
-  if (options.auth === 'cli') {
-    const data = await runAz(['account', 'get-access-token', '--resource', '499b84ac-1321-427f-aa17-267ca6975798', '--output', 'json']);
-    try { nextToken = JSON.parse(data).accessToken; } catch { throw new Error('Azure CLI did not return a sign-in token. Run az login, then reconnect.'); }
+  if (options.auth === 'cli' || options.auth === 'login') {
+    const credentials = await cliCredential(org, { interactive: options.auth === 'login', tenant: String(options.tenant || '').trim(), signal });
+    nextToken = credentials.token;
     bearer = true;
   }
   if (!nextToken) throw new Error('Enter a Personal Access Token, or select an existing Azure CLI sign-in.');
   const candidate = new AzureClient(org, nextToken, bearer);
-  const projects = await candidate.projects();
+  let projects;
+  try { projects = await candidate.projects(); }
+  catch (e) {
+    if (bearer && /expired|invalid|denied/.test(e.message)) throw new Error('This Microsoft account cannot access the selected organization. Choose "Sign in / switch Microsoft account" and use the correct work account. Organization membership and access policies still apply.');
+    throw e;
+  }
   client = candidate; token = nextToken; authMode = bearer ? 'cli' : 'pat';
   return { organization: org, projects };
+}
+handler('connect', async options => {
+  idle(); busy = true; controller = new AbortController();
+  try { return await connectSession(options, controller.signal); }
+  finally { busy = false; controller = undefined; }
 });
 handler('disconnect', () => { idle(); client = undefined; token = ''; clearPlans(); return true; });
 handler('repos', project => { idle(); return connected().repos(project); });
@@ -153,7 +164,7 @@ handler('upload', async options => {
       progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: 'Publishing package with Azure CLI. Waiting for server confirmation…' });
       const args = ['artifacts', 'universal', 'publish', '--organization', `https://dev.azure.com/${plan.organization}`, '--feed', plan.feed, '--name', plan.packageName, '--version', plan.version, '--path', staging, '--description', 'Uploaded with DevOps Explorer', '--scope', plan.feedProject ? 'project' : 'organization', '--output', 'json'];
       if (plan.feedProject) args.push('--project', plan.feedProject);
-      await runAz(args, { token: authMode === 'pat' ? token : undefined, signal, onLine: line => { if (line) progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: line }); } });
+      await runAz(args, { token, signal, onLine: line => { if (line) progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: line }); } });
       result = { package: plan.packageName, version: plan.version };
     }
     clearPlans(); progress({ phase: 'complete', bytes: plan.bytes, total: plan.bytes, message: 'Upload confirmed by Azure DevOps.' });

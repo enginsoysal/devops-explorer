@@ -1,23 +1,22 @@
-# DevOps Explorer 0.1.0
+# DevOps Explorer 0.1.1
 
-The first release of an MIT-licensed two-pane uploader for Azure DevOps.
+## Fixed Microsoft sign-in across organizations
 
-## Included
+The app now detects the selected organization's tenant and requests its token explicitly. Choose **Sign in / switch Microsoft account** to authenticate with the appropriate work account and complete MFA. An optional tenant ID/domain override is available. The app does not bypass organization permissions or access policies.
 
-- Portable Windows x64 application; extract the entire ZIP and run `DevOps Explorer.exe`.
-- Local browser mode via `Open in browser.cmd`; click **Stop app** to exit the backend.
-- Local folders on the left, Azure DevOps destinations on the right.
-- Reviewed Git uploads with replacement confirmation and branch concurrency protection.
-- Universal Package publishing through the official Azure CLI extension.
-- Session-only credentials and results, with no telemetry or installed background service.
-- English source/build/security documentation in the repository.
+## Clean portable folder
 
-## Requirements and boundaries
+```text
+DevOps Explorer.exe
+app/       Electron runtime and application files
+docs/      Start guide, licenses, and English documentation
+tools/     Open in browser.cmd
+```
 
-Windows 10/11 x64. PAT-based Git transfers do not require Git or Azure CLI. Existing CLI sign-in and Artifacts publishing require Azure CLI; publishing also requires its `azure-devops` extension. Install prerequisites separately. Azure CLI may download Microsoft's ArtifactTool for package transfers.
+Extract the entire ZIP into a **new folder**. Do not overlay it onto the old 0.1.0 flat distribution, which would leave its old runtime files in the root. Start the root executable. Browser mode is available through `tools/Open in browser.cmd` or `DevOps Explorer.exe --web`.
 
-Git uploads are limited to 1,000 files, 20 MiB per file, and 40 MiB total. Universal Packages require a new version and temporary disk space. No editor, downloads, remote delete/rename, GitHub destination, hosted website, automatic retry, or byte-level resume in this release.
+The small root launcher uses the .NET Framework 4.x included with Windows 10/11. Its source is in `launcher/Launcher.cs`. It starts the runtime in `app/` without elevation or a separate runtime installation.
 
-**This release is unsigned.** SHA-256 checksums verify integrity against the published assets; they are not a publisher signature. Follow your IT policy. Do not disable protective controls to run the application.
+Git and Universal Package upload functionality remains available. Azure CLI is required for Microsoft sign-in and Artifacts publishing; the `azure-devops` extension is also required for packages.
 
-See the README and `docs/QUICKSTART.md` for usage, authentication, and cancellation behavior.
+This Windows build remains **unsigned**. Checksums are integrity checks, not publisher signatures. Follow your IT policy; do not disable protective controls.

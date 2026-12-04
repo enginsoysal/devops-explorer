@@ -1,0 +1,27 @@
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
+(async () => {
+  if (process.platform !== 'win32') throw new Error('Windows packaging requires Windows and .NET Framework 4.x.');
+  const root = path.resolve(__dirname, '..'), release = path.join(root, 'release');
+  const version = require('../package.json').version;
+  execFileSync(process.execPath, [require.resolve('electron-builder/cli.js'), '--win', '--dir', '--x64'], {cwd:root,stdio:'inherit'});
+  const portable = path.join(release, `portable-${version}`);
+  if (await fs.stat(portable).catch(()=>null)) throw new Error('Portable staging folder already exists. Use a fresh release directory.');
+  await fs.mkdir(portable,{recursive:true});
+  await fs.cp(path.join(release,'win-unpacked'),path.join(portable,'app'),{recursive:true});
+  await fs.mkdir(path.join(portable,'docs'));
+  await fs.mkdir(path.join(portable,'tools'));
+  for (const name of ['LICENSE','THIRD_PARTY_NOTICES.md','SECURITY.md','CHANGELOG.md']) await fs.copyFile(path.join(root,name),path.join(portable,'docs',name));
+  await fs.copyFile(path.join(root,'docs','QUICKSTART.md'),path.join(portable,'docs','START-HERE.md'));
+  await fs.cp(path.join(root,'docs'),path.join(portable,'docs','guide'),{recursive:true});
+  await fs.copyFile(path.join(root,'scripts','Open in browser.cmd'),path.join(portable,'tools','Open in browser.cmd'));
+  const compiler=path.join(process.env.SystemRoot,'Microsoft.NET','Framework64','v4.0.30319','csc.exe');
+  execFileSync(compiler,['/nologo','/target:winexe','/optimize+','/platform:anycpu','/reference:System.Windows.Forms.dll',`/win32icon:${path.join(root,'assets','icon.ico')}`,`/out:${path.join(portable,'DevOps Explorer.exe')}`,path.join(root,'launcher','Launcher.cs')],{stdio:'inherit'});
+  const files=(await fs.readdir(portable,{withFileTypes:true})).filter(e=>e.isFile()).map(e=>e.name);
+  if (JSON.stringify(files)!==JSON.stringify(['DevOps Explorer.exe'])) throw new Error('Portable root must contain only the launcher executable and subfolders.');
+  const zip=path.join(release,`DevOps-Explorer-${version}-windows-x64.zip`);
+  const ps=path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe');
+  execFileSync(ps,['-NoProfile','-NonInteractive','-Command',"Add-Type -AssemblyName System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory($env:DEX_PORTABLE, $env:DEX_ZIP, [IO.Compression.CompressionLevel]::Optimal, $false)"],{env:{...process.env,DEX_PORTABLE:portable,DEX_ZIP:zip},stdio:'inherit'});
+  console.log('Created '+zip+' with a clean root.');
+})().catch(e=>{console.error(e.message);process.exitCode=1;});

@@ -1,5 +1,15 @@
 # Testing
 
+## 0.1.1 validation
+
+- 14 automated tests passed, including credential-free tenant discovery, explicit tenant token selection, account-switch command construction, and safe sign-in errors.
+- TypeScript/Vite build, desktop UI, browser UI, and dependency audit passed (0 reported vulnerabilities).
+- The updated full application passed live Git and Universal Package upload tests in the authorized private sandbox. Publishing with the same Entra token as browsing was verified.
+- Transavia's separate tenant was discovered through an unauthenticated service challenge. No usable cached account existed for that tenant, so actual Transavia sign-in requires the user's Microsoft account selection/MFA and has **not** been verified as successful. No Transavia writes were performed.
+- Packaging now verifies that only the native launcher is a root file. The release workflow tests the packaged runtime and the native launcher's ability to start it from `app/`.
+
+To test the clean native launcher locally after packaging, run `node scripts/launcher-smoke.cjs`. To test the packaged runtime, set `DEX_PACKAGED_EXE` to `release/portable-0.1.1/app/DevOps Explorer.exe` and run `npm run test:ui`.
+
 ## Automated checks
 
 ```powershell

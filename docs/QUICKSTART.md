@@ -1,11 +1,11 @@
-# Quick start — DevOps Explorer 0.1.0
+# Quick start — DevOps Explorer 0.1.1
 
 ## Launch
 
 Extract the complete Windows ZIP into a folder you can write to. Do not copy only the executable: the adjacent Electron runtime files are required.
 
 - **Desktop:** open `DevOps Explorer.exe`.
-- **Browser:** open `Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.
+- **Browser:** open `tools/Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.
 
 The release is unsigned. Follow your organization's software approval policy. No administrator access is requested by the application.
 
@@ -17,6 +17,8 @@ Choose an authentication method:
 
 1. **Existing Azure CLI sign-in:** install Azure CLI separately and run `az login` in your own terminal. Select the appropriate tenant/account if necessary. Then click **Connect** in the app.
 2. **Personal Access Token:** enter a PAT you created in Azure DevOps. Use minimum permissions and a short expiry. The app does not save it to disk.
+
+For a different company or tenant, select **Sign in / switch Microsoft account** and complete Microsoft sign-in with that work account. The tenant is detected automatically; use **Tenant (optional)** only to override it. This updates Azure CLI’s normal sign-in cache.
 
 Only projects your identity can access will be listed. Account/tenant mismatch and organization restrictions can prevent connection even when your browser is already signed in.
 
@@ -65,7 +67,7 @@ Click **Cancel** while preparing or uploading. Cancellation is best effort; copy
 | Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
 | CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
 | Branch changed | Refresh, review the new destination state, then prepare again. |
-| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.1.0. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.1.1. |
 | Package version exists | Use a new version; versions are immutable. |
 | Selection exceeds Git limits | Switch to Artifacts for installers or use a smaller selection. |
 | Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |

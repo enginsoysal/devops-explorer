@@ -44,3 +44,9 @@ This is not a remotely hosted service and is not designed for exposure through r
 ## Persistence
 
 The app does not persist credentials, connection profiles, upload plans, or transfer history. Electron/browser/OS infrastructure may keep ordinary caches and runtime metadata. Azure CLI manages its own existing credentials and tool cache independently.
+
+## Changes in 0.1.1
+
+`electron/auth.cjs` discovers an organization tenant from an unauthenticated challenge and requests an explicit tenant token. Interactive account switching is user-selected and uses official Azure CLI sign-in; optional tenant overrides are validated. Package publishing receives the same validated token in its child environment. Azure CLI manages its own sign-in cache.
+
+`launcher/Launcher.cs` is a small .NET Framework Windows executable that starts `app/DevOps Explorer.exe`, optionally with the fixed `--web` switch. Runtime files are kept together in `app/`; arbitrary user arguments are not forwarded. `scripts/package.cjs` compiles this source, assembles the portable structure, verifies that only the launcher is a root file, and archives it.
