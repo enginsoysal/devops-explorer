@@ -1,6 +1,6 @@
 # Third-party notices
 
-DevOps Explorer is MIT licensed. The frontend bundles the following MIT-licensed packages. Electron and Chromium license files are also shipped with the portable application. Build-only dependencies are recorded separately in `package-lock.json`.
+DevOps Explorer is MIT licensed. Bundled frontend dependencies retain their own licenses, reproduced below (MIT and ISC). Electron and Chromium license files are also shipped with the portable application. Build-only dependencies are recorded separately in `package-lock.json`.
 
 ## react 19.3.1
 

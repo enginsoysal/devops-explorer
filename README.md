@@ -4,6 +4,8 @@
 
 DevOps Explorer is fully open source under the [MIT License](LICENSE). Version **0.1.0** focuses on file transfers, without an editor, telemetry, ads, or an installed background service.
 
+![DevOps Explorer desktop interface](docs/images/desktop.png)
+
 ## Get started
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/enginsoysal/devops-explorer/releases).

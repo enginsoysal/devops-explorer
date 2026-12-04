@@ -37,4 +37,4 @@ Use the repository's private vulnerability reporting feature if available, or co
 
 ## Dependencies
 
-The main process uses Node.js built-ins and Electron. The UI bundles React and Lucide icons. Build tools are development dependencies. See `package-lock.json`, `THIRD_PARTY_NOTICES.md`, and the Electron/Chromium license files shipped in the portable distribution. Run `npm audit` before each release; an empty report is not a comprehensive security review.
+The main process uses Node.js built-ins and Electron. The UI bundles React (MIT) and Lucide icons (ISC). These dependencies retain their own open-source licenses; DevOps Explorer's code is MIT. Build tools are development dependencies. See `package-lock.json`, `THIRD_PARTY_NOTICES.md`, and the Electron/Chromium license files shipped in the portable distribution. Run `npm audit` before each release; an empty report is not a comprehensive security review.
