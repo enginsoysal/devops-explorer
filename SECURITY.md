@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.1.1 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.2.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -44,3 +44,9 @@ The main process uses Node.js built-ins and Electron. The UI bundles React (MIT)
 Tenant discovery is unauthenticated and validates the returned tenant identifier. Explicit Microsoft sign-in uses Azure CLI and therefore updates its normal persistent sign-in cache; the app itself still does not persist tokens. Publishing uses the same session token as browsing.
 
 The portable root executable is a small C# launcher. It only starts the fixed relative `app/DevOps Explorer.exe` path and optionally forwards the fixed `--web` switch. Keep the complete distribution together in a trusted folder; replacing its runtime executable can change what the launcher runs. Both launcher and runtime remain unsigned.
+
+## Native Git transport (0.2.0)
+
+Git runs with an app-owned temporary configuration, no repository hooks, controlled LFS filters, no inherited credential helpers, host-scoped HTTPS credentials, and no redirect following. Uploaded software is not executed. Authentication is passed to child environments, not stored in remote URLs or argument strings. Git/LFS can write its own diagnostics and caches inside the temporary repository; forced exits can leave those files behind. Normal cleanup removes the temporary repository.
+
+There are no application-defined upload size/count maxima. The authenticated loopback API also has no fixed request-body ceiling for selected filenames; its secret and origin checks remain required. Actual system-resource exhaustion can still fail an operation.

@@ -28,9 +28,10 @@ const os = require('node:os');
     assert.equal(listed.filter(f=>!f.directory).length,2);
     // Read content back using the official endpoint and verify exact binary bytes.
     const url=new URL(`https://dev.azure.com/${encodeURIComponent(org)}/${encodeURIComponent(project)}/_apis/git/repositories/${repo}/items`);
-    url.search=new URLSearchParams({path:files[1].destination,'api-version':'7.1','versionDescriptor.version':branch,'versionDescriptor.versionType':'branch'}).toString();
+    const binary=files.find(f=>f.relative.endsWith('/package.bin'));
+    url.search=new URLSearchParams({path:binary.destination,'api-version':'7.1','versionDescriptor.version':branch,'versionDescriptor.versionType':'branch'}).toString();
     const response=await fetch(url,{headers:{Authorization:`Bearer ${credentials.accessToken}`,Accept:'application/octet-stream'},redirect:'error'});
-    assert.ok(response.ok); assert.deepEqual(Buffer.from(await response.arrayBuffer()),await fs.readFile(files[1].full));
+    assert.ok(response.ok); assert.deepEqual(Buffer.from(await response.arrayBuffer()),await fs.readFile(binary.full));
     console.log('PASS Azure Repos: initial/add upload, nested folder listing, byte-for-byte binary read-back. Commit '+result.commit.slice(0,8));
     await assert.rejects(()=>client.push(plan,files,root,undefined,()=>{}));
     console.log('PASS Azure Repos: stale branch head rejected.');

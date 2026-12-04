@@ -3,6 +3,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { cliCredential } = require('./auth.cjs');
+const { sortNamed } = require('./core.cjs');
+const { LFS_THRESHOLD, safeGitPath, checkNativeGit, nativeGitUpload } = require('./git-upload.cjs');
 const { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, ZERO, id } = require('./core.cjs');
 
 const webMode = process.argv.includes('--web');
@@ -42,7 +44,7 @@ async function localList(folder) {
       entries.push({ name: dirent.name, directory: stat.isDirectory(), size: stat.isFile() ? stat.size : null, modified: stat.mtime.toISOString() });
     } catch { /* A file removed while listing is omitted. */ }
   }
-  entries.sort((a,b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name));
+  sortNamed(entries, true);
   selectedDirectory = resolved;
   return { path: resolved, root, entries };
 }
@@ -112,13 +114,16 @@ handler('prepare', async options => {
     } else if (options.mode === 'repos') {
       if (!options.repo || !options.branch) throw new Error('Choose a repository and branch.');
       Object.assign(plan, { repo: options.repo, branch: options.branch, destination: remotePath(options.path), message: String(options.message || 'Upload files with DevOps Explorer').trim().slice(0, 500) });
-      if (scan.files.length > 1000 || scan.bytes > 40 * 1024 * 1024 || scan.files.some(f => f.size > 20 * 1024 * 1024)) throw new Error('Git upload limit: 1,000 files, 20 MiB per file, 40 MiB total. For application installers, use Artifacts mode.');
       plan.head = await client.head(plan.project, plan.repo, plan.branch, controller.signal);
       const existing = plan.head === ZERO ? [] : await client.items(plan.project, plan.repo, plan.branch, '/', true, controller.signal);
+      plan.uploadMethod = scan.files.length > 1000 || scan.bytes > 40 * 1024 * 1024 || scan.files.some(f => f.size > 20 * 1024 * 1024 || path.posix.basename(f.relative) === '.gitattributes') || existing.some(f => path.posix.basename(f.path) === '.gitattributes') ? 'git' : 'api';
+      plan.lfsCount = scan.files.filter(f => f.size >= LFS_THRESHOLD).length;
+      if (plan.uploadMethod === 'git') await checkNativeGit(controller.signal);
       const index = new Map(existing.map(f => [f.path.toLowerCase(), f]));
       const targets = new Set();
       for (const f of plan.files) {
         f.destination = remotePath(plan.destination + '/' + f.relative);
+        safeGitPath(f.destination);
         const folded = f.destination.toLowerCase();
         if (targets.has(folded)) throw new Error('Selected files contain duplicate destination paths.');
         targets.add(folded);
@@ -131,7 +136,7 @@ handler('prepare', async options => {
       }
     } else throw new Error('Invalid upload mode.');
     plans.set(plan.id, plan); prepared = plan.id;
-    return { id: plan.id, count: plan.files.length, bytes: plan.bytes, overwrites: plan.existing.length, skipped: plan.skipped, files: plan.files.slice(0, 100).map(f => ({ name: f.relative, size: f.size, overwrite: plan.existing.includes(f.destination) })), destination: plan.mode === 'repos' ? `${plan.organization} / ${plan.project} / ${plan.branch}${plan.destination}` : `${plan.organization} / ${plan.feedProject || '(organization)'} / ${plan.feed} / ${plan.packageName}@${plan.version}` };
+    return { id: plan.id, count: plan.files.length, bytes: plan.bytes, overwrites: plan.existing.length, skipped: plan.skipped, uploadMethod: plan.uploadMethod, lfsCount: plan.lfsCount || 0, files: plan.files.slice(0, 100).map(f => ({ name: f.relative, size: f.size, overwrite: plan.existing.includes(f.destination) })), destination: plan.mode === 'repos' ? `${plan.organization} / ${plan.project} / ${plan.branch}${plan.destination}` : `${plan.organization} / ${plan.feedProject || '(organization)'} / ${plan.feed} / ${plan.packageName}@${plan.version}` };
   } finally { busy = false; controller = undefined; }
 });
 handler('upload', async options => {
@@ -139,12 +144,13 @@ handler('upload', async options => {
   const plan = plans.get(options.id);
   if (!plan || plan.id !== prepared) throw new Error('Prepare the upload again.');
   if (plan.existing.length && options.allowOverwrite !== true) throw new Error('Confirm replacement of the existing files first.');
+  if (plan.lfsCount && options.useLfs !== false && options.allowLfs !== true) throw new Error('Confirm Git LFS tracking and the .gitattributes update, or choose repository rules only.');
   busy = true; controller = new AbortController(); const signal = controller.signal;
   let staging;
   try {
     let result;
     if (plan.mode === 'repos') {
-      result = await client.push(plan, plan.files, plan.source, signal, progress);
+      result = plan.uploadMethod === 'git' ? await nativeGitUpload(plan, { token, bearer: client.bearer, signal, progress, useLfs: options.useLfs !== false }) : await client.push(plan, plan.files, plan.source, signal, progress);
     } else {
       // Copy a frozen selection into an app-owned temp directory. Never run installers or scripts.
       staging = await fs.mkdtemp(path.join(os.tmpdir(), 'devops-explorer-'));

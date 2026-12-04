@@ -1,11 +1,11 @@
-# Quick start — DevOps Explorer 0.1.1
+# Quick start — DevOps Explorer 0.2.0
 
 ## Launch
 
-Extract the complete Windows ZIP into a new folder you can write to. Keep the `app/`, `docs/`, and `tools/` subfolders beside the root executable. Do not overlay the new layout onto the old 0.1.0 folder, because that would leave the old loose runtime files in place.
+Extract the complete Windows ZIP into a new folder you can write to. Keep the `app/` and `docs/` subfolders beside the root executable. Do not overlay the new layout onto the old 0.1.0 folder, because that would leave the old loose runtime files in place.
 
 - **Desktop:** open `DevOps Explorer.exe`.
-- **Browser:** open `tools/Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.
+- **Browser:** open `Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.
 
 The release is unsigned. Follow your organization's software approval policy. No administrator access is requested by the application.
 
@@ -34,7 +34,7 @@ Only projects your identity can access will be listed. Account/tenant mismatch a
 
 The selected item names are preserved. Selecting a folder called `ExampleApp` uploads `ExampleApp/...` below the current remote folder. Selecting files inside that folder uploads those files directly below the current remote folder.
 
-Limits: 1,000 files, 20 MiB per file, 40 MiB combined. Empty folders and `.git` metadata are not uploaded. Branch policies remain in force.
+There are no application-defined upload size or file-count limits. Large/attribute-aware selections require installed Git for Windows with Git LFS. Files from 50 MiB are proposed for LFS and require explicit tracking/configuration confirmation. Empty folders and `.git` metadata are not uploaded. Branch policies remain in force.
 
 ## Publish a software package
 
@@ -67,8 +67,10 @@ Click **Cancel** while preparing or uploading. Cancellation is best effort; copy
 | Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
 | CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
 | Branch changed | Refresh, review the new destination state, then prepare again. |
-| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.1.1. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.2.0. |
 | Package version exists | Use a new version; versions are immutable. |
-| Selection exceeds Git limits | Switch to Artifacts for installers or use a smaller selection. |
+| Git/Azure rejects the upload | Read the server error and check repository policy; see LARGE-UPLOADS.md. |
 | Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |
 | App blocked by policy | Ask your IT team to review the source/build; do not bypass their controls. |
+
+For large software folders, see `LARGE-UPLOADS.md`. The previous REST-upload caps now only choose the transport; they no longer reject the selection.

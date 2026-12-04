@@ -37,7 +37,7 @@ On Windows, a constant PowerShell bridge invokes Azure CLI. Arguments are transp
 
 ## Browser mode
 
-`--web` starts the same backend without an Electron window. A loopback-only server serves the bundled UI and opens the default browser. It validates Host, Origin, content type, request size, and per-launch authorization. Static file reads are restricted to the built frontend. **Stop app** shuts down the process; closing the browser tab alone does not.
+`--web` starts the same backend without an Electron window. A loopback-only server serves the bundled UI and opens the default browser. It validates Host, Origin, content type, and per-launch authorization. Static file reads are restricted to the built frontend. **Stop app** shuts down the process; closing the browser tab alone does not.
 
 This is not a remotely hosted service and is not designed for exposure through reverse proxies or network interfaces.
 
@@ -50,3 +50,9 @@ The app does not persist credentials, connection profiles, upload plans, or tran
 `electron/auth.cjs` discovers an organization tenant from an unauthenticated challenge and requests an explicit tenant token. Interactive account switching is user-selected and uses official Azure CLI sign-in; optional tenant overrides are validated. Package publishing receives the same validated token in its child environment. Azure CLI manages its own sign-in cache.
 
 `launcher/Launcher.cs` is a small .NET Framework Windows executable that starts `app/DevOps Explorer.exe`, optionally with the fixed `--web` switch. Runtime files are kept together in `app/`; arbitrary user arguments are not forwarded. `scripts/package.cjs` compiles this source, assembles the portable structure, verifies that only the launcher is a root file, and archives it.
+
+## Native Git/LFS transport in 0.2.0
+
+`electron/git-upload.cjs` handles large and attribute-aware selections with an isolated temporary Git repository, blobless shallow fetch, preserved index, selected-file staging, controlled LFS filters, and explicit root attribute updates. Git hooks, inherited global/system Git configuration, external filter commands, interactive credential prompts, and redirects are disabled. The validated session credential is passed in host-scoped environment configuration, not command arguments or repository URLs. A descendant check and exact branch-head lease prevent overwriting concurrent work. The native route has no application-defined upload size/count ceiling; Azure enforces its policies. See LARGE-UPLOADS.md for staging, LFS, and interrupted-transfer behavior.
+
+The authenticated loopback transport has no fixed selection-request byte ceiling, so selecting many filenames does not introduce a separate browser-only file-count restriction. Requests still require the per-launch secret, correct Host/Origin, and JSON content type.

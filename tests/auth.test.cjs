@@ -19,3 +19,13 @@ test('missing cached identity explains account switching and does not expose CLI
 test('tenant override is validated before starting a process',async()=>{
   await assert.rejects(()=>cliCredential('example-org',{tenant:'tenant; command'}),/valid tenant/);
 });
+test('a different default account falls back only to cached profiles in the organization tenant',async()=>{
+  const calls=[];
+  const identity=await cliCredential('example-org',{transport:challenge,az:async args=>{
+    calls.push(args);
+    if(args[1]==='list')return JSON.stringify([{tenantId:'different-tenant',id:'unrelated'},{tenantId:tenant,id:'matching-profile'}]);
+    if(args.includes('--subscription'))return JSON.stringify({accessToken:'synthetic-matching-token'});
+    throw Error('Wrong active account');
+  }});
+  assert.equal(identity.token,'synthetic-matching-token');assert.equal(calls[2][calls[2].indexOf('--subscription')+1],'matching-profile');assert.ok(!calls.some(args=>args.includes('unrelated')));
+});

@@ -5,6 +5,10 @@ const { spawn } = require('node:child_process');
 
 const enc = encodeURIComponent;
 const ZERO = '0'.repeat(40);
+const nameOrder = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+function sortNamed(entries, foldersFirst = false) {
+  return entries.sort((a, b) => (foldersFirst ? Number(Boolean(b.directory)) - Number(Boolean(a.directory)) : 0) || nameOrder.compare(a.name, b.name));
+}
 function organization(value) {
   const raw = String(value || '').trim();
   let name = raw;
@@ -36,9 +40,8 @@ async function scanSelection(root, names, signal) {
     if (stat.isSymbolicLink()) { skipped.push(relative + ' (link)'); return; }
     if (path.basename(full).toLowerCase() === '.git') { skipped.push(relative + ' (Git metadata)'); return; }
     if (stat.isDirectory()) {
-      for (const name of (await fs.readdir(full)).sort()) await walk(path.join(full, name), relative + '/' + name);
+      for (const name of (await fs.readdir(full)).sort(nameOrder.compare)) await walk(path.join(full, name), relative + '/' + name);
     } else if (stat.isFile()) files.push({ full, relative, size: stat.size, mtimeMs: stat.mtimeMs });
-    if (files.length > 100000) throw new Error('Selection exceeds 100,000 files. Select a smaller folder.');
   }
   for (const name of [...new Set(names)]) {
     if (typeof name !== 'string' || name !== path.basename(name) || name === '.' || name === '..') throw new Error('Invalid local selection.');
@@ -46,6 +49,8 @@ async function scanSelection(root, names, signal) {
     if (!inside(root, full)) throw new Error('Selection is outside the chosen folder.');
     await walk(full, name);
   }
+  files.sort((a,b) => nameOrder.compare(a.relative,b.relative));
+  skipped.sort(nameOrder.compare);
   return { files, skipped, bytes: files.reduce((n, f) => n + f.size, 0) };
 }
 async function readUnchanged(file, root) {
@@ -85,22 +90,22 @@ class AzureClient {
     for (;;) {
       const data = await this.request('dev', '', 'projects', { query: { '$top': 100, '$skip': skip } });
       result.push(...data.value.map(p => ({ id: p.id, name: p.name })));
-      if (data.value.length < 100) return result;
+      if (data.value.length < 100) return sortNamed(result);
       skip += 100;
     }
   }
   async repos(project) {
     const data = await this.request('dev', project, 'git/repositories');
-    return data.value.map(r => ({ id: r.id, name: r.name, defaultBranch: (r.defaultBranch || 'refs/heads/main').replace('refs/heads/', '') }));
+    return sortNamed(data.value.map(r => ({ id: r.id, name: r.name, defaultBranch: (r.defaultBranch || 'refs/heads/main').replace('refs/heads/', '') })));
   }
   async branches(project, repo) {
     const result = await this.request('dev', project, `git/repositories/${enc(repo)}/refs`, { query: { filter: 'heads/' } });
-    return result.value.map(r => ({ name: r.name.replace('refs/heads/', ''), objectId: r.objectId }));
+    return sortNamed(result.value.map(r => ({ name: r.name.replace('refs/heads/', ''), objectId: r.objectId })));
   }
   async items(project, repo, branch, folder = '/', recursive = false, signal) {
     try {
       const result = await this.request('dev', project, `git/repositories/${enc(repo)}/items`, { query: { scopePath: remotePath(folder), recursionLevel: recursive ? 'Full' : 'OneLevel', 'versionDescriptor.version': branch, 'versionDescriptor.versionType': 'branch', includeContentMetadata: true }, signal });
-      return result.value.map(i => ({ path: i.path, name: i.path.split('/').pop(), directory: Boolean(i.isFolder), objectId: i.objectId }));
+      return sortNamed(result.value.map(i => ({ path: i.path, name: i.path.split('/').pop(), directory: Boolean(i.isFolder), objectId: i.objectId })), true);
     } catch (e) { throw e; }
   }
   async head(project, repo, branch, signal) {
@@ -130,11 +135,11 @@ class AzureClient {
   }
   async feeds(project) {
     const data = await this.request('feeds', project, 'packaging/feeds');
-    return data.value.map(f => ({ id: f.id, name: f.name, project: f.project?.name || '' }));
+    return sortNamed(data.value.map(f => ({ id: f.id, name: f.name, project: f.project?.name || '' })));
   }
   async packages(project, feed) {
     const data = await this.request('feeds', project, `packaging/feeds/${enc(feed)}/packages`, { query: { protocolType: 'upack', '$top': 100, includeAllVersions: false } });
-    return data.value.map(p => ({ id: p.id, name: p.name, version: p.versions?.[0]?.version || '' }));
+    return sortNamed(data.value.map(p => ({ id: p.id, name: p.name, version: p.versions?.[0]?.version || '' })));
   }
 }
 
@@ -142,7 +147,7 @@ function runAz(args, { token, signal, onLine } = {}) {
   return new Promise((resolve, reject) => {
     // Arguments are JSON in the child environment, never interpolated into shell code.
     const windows = process.platform === 'win32';
-    const script = "$ErrorActionPreference='Stop'; $a = @(ConvertFrom-Json -InputObject $env:DEX_AZ_ARGS); & az @a; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }";
+    const script = "$ErrorActionPreference='Stop'; $a = @(ConvertFrom-Json -InputObject $env:DEX_AZ_ARGS); $az = (Get-Command az -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source; if ([IO.Path]::GetExtension($az) -eq '.cmd') { $python = Join-Path (Split-Path (Split-Path $az -Parent) -Parent) 'python.exe'; if (!(Test-Path -LiteralPath $python)) { throw 'Azure CLI Python runtime was not found. Install the official Azure CLI for Windows.' }; & $python -IBm azure.cli @a } else { & $az @a }; if ($null -ne $LASTEXITCODE) { exit $LASTEXITCODE }";
     const executable = windows ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'az';
     const child = spawn(executable, windows ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script] : args, { windowsHide: true, shell: false, env: { ...process.env, DEX_AZ_ARGS: JSON.stringify(args), ...(token ? { AZURE_DEVOPS_EXT_PAT: token } : {}), AZURE_EXTENSION_USE_DYNAMIC_INSTALL: 'no', AZURE_CORE_COLLECT_TELEMETRY: 'no' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '', errors = '';
@@ -174,4 +179,4 @@ function packageIdentity(name, version) {
   const prerelease = version.indexOf('-') < 0 ? [] : version.slice(version.indexOf('-') + 1).split('.');
   if (prerelease.some(s => /^\d+$/.test(s) && s.length > 1 && s.startsWith('0'))) throw new Error('Numeric prerelease components must not have leading zeroes.');
 }
-module.exports = { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, ZERO, id: () => crypto.randomUUID() };
+module.exports = { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, sortNamed, ZERO, id: () => crypto.randomUUID() };

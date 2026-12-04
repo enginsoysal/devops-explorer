@@ -3,7 +3,7 @@ const fs=require('node:fs/promises');const path=require('node:path');const {spaw
   const version=require('../package.json').version;
   const root=path.resolve(process.env.DEX_PORTABLE_DIR||path.join(__dirname,'../release/portable-'+version));
   const files=(await fs.readdir(root,{withFileTypes:true})).filter(f=>f.isFile()).map(f=>f.name);
-  assert.deepEqual(files,['DevOps Explorer.exe']);
+  assert.deepEqual(files.sort(),['DevOps Explorer.exe','Open in browser.cmd']);
   assert.ok((await fs.stat(path.join(root,'DevOps Explorer.exe'))).size<1024*1024);
   const runtime=path.join(root,'app','DevOps Explorer.exe');
   const child=spawn(path.join(root,'DevOps Explorer.exe'),[],{cwd:root,windowsHide:true,stdio:'ignore'});

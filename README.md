@@ -2,7 +2,7 @@
 
 **A straightforward, two-pane file uploader for Azure DevOps.** Local files on the left. Your destination on the right. Review, upload, done.
 
-DevOps Explorer is fully open source under the [MIT License](LICENSE). Version **0.1.1** focuses on file transfers, without an editor, telemetry, ads, or an installed background service.
+DevOps Explorer is fully open source under the [MIT License](LICENSE). Version **0.2.0** focuses on file transfers, without an editor, telemetry, ads, or an installed background service.
 
 ![DevOps Explorer desktop interface](docs/images/desktop.png)
 
@@ -10,7 +10,7 @@ DevOps Explorer is fully open source under the [MIT License](LICENSE). Version *
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/enginsoysal/devops-explorer/releases).
 2. Verify its SHA-256 hash against the release's `SHA256SUMS.txt`.
-3. Extract the **entire** ZIP. Run `DevOps Explorer.exe` for the desktop window, or `tools/Open in browser.cmd` for the local browser interface.
+3. Extract the **entire** ZIP. Run `DevOps Explorer.exe` for the desktop window, or `Open in browser.cmd` for the local browser interface.
 4. Connect to your Azure DevOps organization, choose a local folder and destination, select items, and click **Review upload**.
 
 See the [quick start](docs/QUICKSTART.md) for authentication and the complete upload workflow.
@@ -21,7 +21,7 @@ See the [quick start](docs/QUICKSTART.md) for authentication and the complete up
 
 | Desktop | Local browser mode |
 | --- | --- |
-| Run `DevOps Explorer.exe`. | Run `tools/Open in browser.cmd`. |
+| Run `DevOps Explorer.exe`. | Run `Open in browser.cmd`. |
 | Native application window. | Interface opens in your default browser. |
 | Close the window to exit. | Click **Stop app** to shut down the local process before closing the tab. |
 
@@ -39,7 +39,7 @@ Browser mode is **local**, not a hosted website. It binds to `127.0.0.1` on a ra
 - Concurrent branch changes are rejected using the original commit ID.
 - Empty repositories are initialized on their default branch.
 
-Git uploads are deliberately limited to **1,000 files, 20 MiB per file, and 40 MiB total**. Use Artifacts for large application packages. Protected branches may require a pull request; pull request creation is not included in 0.1.1.
+**There are no application-defined upload size or file-count limits.** Larger or attribute-aware repository uploads automatically use the installed Git client. Files from 50 MiB use Git LFS after explicit confirmation to update `.gitattributes`. Install Git for Windows with Git LFS for this route. Azure and repository policies still apply. See [large uploads](docs/LARGE-UPLOADS.md). Protected branches may require a pull request; pull request creation is not included in 0.2.0.
 
 ### Azure Artifacts (Universal Packages)
 
@@ -61,7 +61,7 @@ Project discovery needs permission to view projects. Repos uploads need **Code: 
 
 ## Build from source
 
-Requirements: Windows 10/11 x64, Node.js 24 LTS, npm, and Git. Azure CLI is optional for PAT-based Git uploads and required for CLI sign-in or Artifacts.
+Build requirements: Windows 10/11 x64, Node.js 24 LTS, npm, and Git. Native large uploads additionally require Git LFS. Azure CLI is optional for PAT-based Git uploads and required for CLI sign-in or Artifacts.
 
 ```powershell
 git clone https://github.com/enginsoysal/devops-explorer.git
@@ -86,7 +86,7 @@ npm run package
 
 The ZIP is generated in `release/`. Dependencies are pinned in `package.json` and `package-lock.json`. `npm ci` downloads the Electron runtime from the official release distribution. Packaging tools are development dependencies; the shipped main process has no third-party Node dependencies.
 
-The root contains only `DevOps Explorer.exe`. Runtime files are grouped in `app/`, documentation in `docs/`, and the browser launcher in `tools/`. Extract 0.1.1 into a fresh folder instead of overlaying 0.1.0. The small root launcher uses the .NET Framework 4.x included with Windows 10/11; its source is in `launcher/Launcher.cs`.
+The root contains `DevOps Explorer.exe` and `Open in browser.cmd`. Runtime files are grouped in `app/` and documentation in `docs/`. Extract 0.2.0 into a fresh folder instead of overlaying 0.1.0. The small root launcher uses the .NET Framework 4.x included with Windows 10/11; its source is in `launcher/Launcher.cs`.
 
 The portable download includes Electron's Chromium/Node runtime, so it is substantially larger than the uploader's own code. It does not install additional services or bundled offers. The original icon can be regenerated with `npm run icon` using Node built-ins.
 
@@ -97,6 +97,7 @@ The portable download includes Electron's Chromium/Node runtime, so it is substa
 - [Quick start](docs/QUICKSTART.md)
 - [Authentication](docs/AUTHENTICATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
+- [Large installers and package uploads](docs/LARGE-UPLOADS.md)
 - [Testing and release validation](docs/TESTING.md)
 - [Release procedure](docs/RELEASING.md)
 - [Security and trust](SECURITY.md)
@@ -107,13 +108,17 @@ All documentation is maintained in English. Any behavior change must update the 
 
 ## Current boundaries
 
-- Azure DevOps Services only; no on-premises Azure DevOps Server, TFVC, GitHub destination, or generic FTP/SFTP connection in 0.1.1.
+- Azure DevOps Services only; no on-premises Azure DevOps Server, TFVC, GitHub destination, or generic FTP/SFTP connection in 0.2.0.
 - Uploads only: no downloads, remote delete, rename, editor, background sync, or cross-repository copying.
 - One active transfer at a time; transfer results are session-only. No automatic retry or byte-level resume.
-- Git LFS filters are not applied by this REST uploader. Use Artifacts or a Git/LFS client for files that must be stored through LFS.
+- Large or attribute-aware repository uploads use native Git/LFS. This route needs temporary disk space for selected files and object caches; the app does not download Git for you.
 - Local `.git` directories and symbolic links/junctions are excluded. Other hidden files are included; review your selection for credentials or private data. Empty directories are not uploaded.
 - Network upload percentage is not available. The UI shows file-preparation progress and an indeterminate indicator while waiting for server confirmation.
 - An interrupted request may already have reached Azure DevOps. Refresh the destination before retrying.
 - Browser mode still requires the local application. A separately hosted browser-only edition is not included.
 
 Copyright © 2026 Engin Soysal. [MIT License](LICENSE).
+
+Lists use case-insensitive alphabetical ordering with natural numeric ordering (Item 2 before Item 10). Both file explorers keep folders first. Project ordering is applied after collecting all API pages.
+
+Upload review paths, skipped-item lists, sign-in choices, and session transfer entries also use alphabetical ordering. Transfer entries sort by their visible name, then their detail; they are not ordered by time.

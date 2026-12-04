@@ -28,6 +28,7 @@ const { startWebServer } = require('../electron/web-server.cjs');
       };
     }, root);
     const page = await app.firstWindow();
+    page.setDefaultTimeout(120000);
     await page.getByLabel('Organization',{exact:true}).waitFor();
     if (process.env.DEX_SCREENSHOT) {
       await fs.mkdir(path.dirname(process.env.DEX_SCREENSHOT),{recursive:true});
@@ -53,6 +54,21 @@ const { startWebServer } = require('../electron/web-server.cjs');
     assert.equal(errors.length,0,errors.join('\n'));
     await page.screenshot({path:path.resolve(__dirname,'../work/desktop-smoke.png'),fullPage:true});
     console.log('PASS desktop UI: connect, choose folder, select destination, review, upload, binary payload, confirmed result.');
+
+    // A large selection must be reviewed, rather than rejected by the former upload-size cap.
+    await fs.truncate(path.join(root,'ExampleApp','package.bin'),51*1024*1024);
+    await page.getByLabel('Select ExampleApp',{exact:true}).check();
+    await page.getByRole('button',{name:'Review upload',exact:true}).click();
+    await page.getByRole('dialog',{name:'Review your upload'}).waitFor();
+    const largeUpload=page.getByRole('button',{name:'Upload 1 files',exact:true});
+    assert.equal(await largeUpload.isDisabled(),true);
+    await page.getByLabel('Large file storage').selectOption('repository');
+    assert.equal(await largeUpload.isEnabled(),true);
+    await page.getByLabel('Large file storage').selectOption('lfs');
+    await page.getByText('Use Git LFS for 1 large files and update /.gitattributes.',{exact:false}).click();
+    assert.equal(await largeUpload.isEnabled(),true);
+    await page.getByRole('button',{name:'Close review',exact:true}).click();
+    console.log('PASS large-upload UI: 51 MiB accepted; LFS configuration needs explicit confirmation before upload.');
 
     // Test the production HTTP transport and React browser adapter with synthetic backend data.
     const methods = {info:()=>({version:'0.1.0',webMode:true}), connect:()=>({organization:'example-org',projects:[]}),quit:()=>true};

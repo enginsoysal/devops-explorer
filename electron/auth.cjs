@@ -12,7 +12,16 @@ async function cliCredential(org, { interactive = false, tenant = '', transport 
   if (interactive) await az(['login', '--tenant', tenant, '--allow-no-subscriptions', '--output', 'none'], { signal });
   let credentials;
   try { credentials = JSON.parse(await az(['account', 'get-access-token', '--tenant', tenant, '--resource', RESOURCE, '--output', 'json'], { signal })); }
-  catch { throw new Error('No usable Microsoft sign-in for this organization tenant. Choose "Sign in / switch Microsoft account", complete the Microsoft sign-in, and use an account that belongs to this organization. A PAT is also available.'); }
+  catch {
+    // A cached account for another tenant can be selected globally. Try profiles for this tenant without changing the default account.
+    try {
+      const profiles=JSON.parse(await az(['account','list','--all','--output','json'],{signal}));
+      for (const profile of profiles.filter(p=>String(p.tenantId).toLowerCase()===tenant.toLowerCase())) {
+        try { credentials=JSON.parse(await az(['account','get-access-token','--subscription',profile.id,'--resource',RESOURCE,'--output','json'],{signal})); if(credentials.accessToken)break; } catch {}
+      }
+    } catch {}
+    if(!credentials?.accessToken)throw new Error('No usable Microsoft sign-in for this organization tenant. Choose "Sign in / switch Microsoft account", complete the Microsoft sign-in, and use an account that belongs to this organization. A PAT is also available.');
+  }
   if (!credentials.accessToken) throw new Error('Microsoft sign-in did not return an access token.');
   return { token: credentials.accessToken, tenant };
 }

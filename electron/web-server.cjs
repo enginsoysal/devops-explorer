@@ -18,8 +18,8 @@ async function startWebServer({ directory, invoke, getProgress }) {
       const url = new URL(req.url, origin);
       if (url.pathname === '/api') {
         if (req.method !== 'POST' || req.headers.authorization !== `Bearer ${secret}` || req.headers['content-type'] !== 'application/json') { res.writeHead(403); res.end('Forbidden'); return; }
-        let chunks = [], length = 0;
-        for await (const chunk of req) { length += chunk.length; if (length > 256000) { res.writeHead(413); res.end(); return; } chunks.push(chunk); }
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
         const { method, args = [] } = JSON.parse(Buffer.concat(chunks).toString());
         if (!Array.isArray(args)) throw new Error('Invalid request.');
         const result = method === 'web-progress' ? { ok: true, data: getProgress() } : await invoke(method, args);

@@ -2,6 +2,20 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
+## 0.2.0 — 2026-12-04
+
+- Remove all application-defined upload file-size, total-size, and selected-file-count caps.
+- Automatically use isolated native Git for large or attribute-aware uploads, with explicit Git LFS confirmation for files from 50 MiB.
+- Preserve unselected repository files, disable repository hooks, and enforce the reviewed branch head.
+- Restore `Open in browser.cmd` to the root beside the executable.
+- Select matching cached tenant profiles without changing the user’s default CLI account.
+- Invoke the official Azure CLI Python runtime directly on Windows instead of passing arguments through its batch wrapper.
+- Upload review paths, skipped-item lists, sign-in choices, and session transfer entries also use alphabetical ordering. Transfer entries sort by their visible name, then their detail; they are not ordered by time.
+
+- Sort projects, repositories, branches, feeds, and package lists alphabetically, ignoring letter case and ordering numbers naturally (Item 2 before Item 10).
+- Sort projects after collecting all API pages, so later pages are not left out of order.
+- Apply the same name ordering to both file explorers, keeping folders before files.
+
 ## 0.1.1 — 2026-12-04
 
 - Detect the selected organization's Microsoft Entra tenant instead of always using the default Azure CLI tenant.

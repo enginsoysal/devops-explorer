@@ -82,3 +82,9 @@ The live tests used generated fixtures only. No customer application package was
 ```text
 3222280edda1b1c94c0b8e33833a21e8ecd172634d02405132dcd84b24516056
 ```
+
+## 0.2.0 sorting checks
+
+Regression tests cover sorting projects across API pages, case-insensitive natural ordering of all destination selectors, and folder-first ordering in the remote explorer. Existing authentication and upload tests remain applicable. No customer data is used.
+
+Upload review paths, skipped-item lists, sign-in choices, and session transfer entries also use alphabetical ordering. Transfer entries sort by their visible name, then their detail; they are not ordered by time.
