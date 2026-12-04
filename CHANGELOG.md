@@ -2,6 +2,16 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
+## 0.4.0 — 2026-12-04
+
+- Add Copy logs for the complete currently retained sanitized transfer log in desktop and local browser modes.
+- Enable automatic scrolling to new verbose entries by default, with an Auto-scroll toggle for reading older lines.
+- Replace installed Git/Git LFS processes with an original built-in Git pack/smart-HTTP and LFS basic-transfer publisher using Node built-ins.
+- Remove partial-clone/fetch/index steps, external clean programs, and Git/Git LFS runtime installation requirements.
+- Preserve untouched tree entries/modes, raw file bytes, verified author/committer, exact reviewed-head concurrency and server confirmation.
+- Stream snapshots, compressed pack objects and LFS payloads, validate hashes, and retain no app-defined upload size/count quotas.
+- Document supported attributes and explicit rejection of custom macros/non-LFS clean filters instead of executing them.
+
 ## 0.3.0 — 2026-12-04
 
 - Use the authenticated Azure DevOps credential owner's verified name/email as both author and committer for REST and native Git uploads.

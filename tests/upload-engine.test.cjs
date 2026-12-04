@@ -1,0 +1,78 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
+const {objectId,objectHeader,treeBody,packet,packets,packetStream,writePack}=require('../electron/git-pack.cjs');
+const {parseAttributes,filterFor,literalAttributePath}=require('../electron/git-attributes.cjs');
+const {lfsAction,safeGitPath}=require('../electron/upload-engine.cjs');
+test('Git packet framing rejects incomplete/malformed packets and preserves bytes',()=>{
+ assert.deepEqual(packets(Buffer.concat([packet('abc\0\n'),Buffer.from('0000')])),[Buffer.from('abc\0\n'),null]);
+ for(const body of ['zzzz','0003','0008ab','000'])assert.throws(()=>packets(Buffer.from(body)));
+});
+test('Git objects use canonical hashes, mode-aware tree order and large size headers',()=>{
+ assert.equal(objectId('blob',Buffer.from('test content\n')),'d670460b4b4aece5915caf5c68d12f560a9fe3e4');
+ const id='a'.repeat(40),body=treeBody([{name:'folder',mode:'40000',oid:id},{name:'folder.txt',mode:'100755',oid:id}]);assert.ok(body.indexOf(Buffer.from('folder.txt'))<body.indexOf(Buffer.from('folder\0')));
+ const header=objectHeader('blob',8*1024**3+123);let size=BigInt(header[0]&15),shift=4n;for(let i=1;i<header.length;i++){size|=BigInt(header[i]&127)<<shift;shift+=7n;}assert.equal(size,BigInt(8*1024**3+123));
+});
+test('streamed packs preserve binary contents and validate checksum/object framing',async t=>{
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'dex-pack-test-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const payload=crypto.randomBytes(1024*1024),file=path.join(root,'payload');await fs.writeFile(file,payload);
+ const objects=new Map([[objectId('blob',payload),{type:'blob',size:payload.length,file}]]),pack=path.join(root,'upload.pack');await writePack(pack,objects);
+ const bytes=await fs.readFile(pack);assert.equal(bytes.subarray(0,4).toString(),'PACK');assert.equal(bytes.readUInt32BE(8),1);assert.deepEqual(bytes.subarray(-20),crypto.createHash('sha1').update(bytes.subarray(0,-20)).digest());
+ let at=12,byte=bytes[at++];while(byte&128)byte=bytes[at++];assert.deepEqual(zlib.inflateSync(bytes.subarray(at,-20)),payload);
+ await assert.rejects(()=>writePack(path.join(root,'bad.pack'),new Map([['0'.repeat(40),{type:'blob',size:payload.length,file}]])),/changed/);
+});
+test('LFS rules respect nested precedence, globstar, C quoting and literal bracket names',()=>{
+ const literal='SOFTWARE/App [2]/file?.bin';const root=parseAttributes('*.bin filter=lfs\n'+literalAttributePath(literal)+' filter=lfs\n');
+ assert.equal(filterFor('deep/a.bin',root),'lfs');assert.equal(filterFor(literal,root),'lfs');
+ const nested=[...root,...parseAttributes('*.bin -filter\n', 'deep')];assert.equal(filterFor('deep/a.bin',nested),undefined);
+ assert.equal(filterFor('a/b/c.dll',parseAttributes('a/**/c.dll filter=lfs')),'lfs');assert.equal(filterFor('a/c.dll',parseAttributes('a/**/c.dll filter=lfs')),'lfs');
+ assert.equal(filterFor('nested/root.bin',parseAttributes('/root.bin filter=lfs')),undefined);
+ assert.equal(filterFor('café.bin',parseAttributes('"caf\\303\\251.bin" filter=lfs')),'lfs');
+ assert.throws(()=>parseAttributes('[attr]custom filter=custom\n*.bin custom'),/macro/);
+});
+test('LFS actions refuse hostile hosts, insecure transport and cross-host credential forwarding',()=>{
+ const remote='https://dev.azure.com/example/project/_git/repo',authorization='Bearer synthetic';
+ const decorated=lfsAction({href:'https://example@dev.azure.com/Example/project/_git/repo/info/lfs/upload',header:{'Transfer-Encoding':'chunked'}},remote,authorization);assert.equal(decorated.url.username,'');assert.equal(decorated.headers['Transfer-Encoding'],undefined);
+ const allowed=lfsAction({href:remote+'/info/lfs/upload'},remote,authorization);assert.equal(allowed.headers.Authorization,authorization);
+ const storage=lfsAction({href:'https://test.blob.core.windows.net/container/file?sig=private'},remote,authorization);assert.equal(storage.headers.Authorization,undefined);
+ for(const href of ['http://dev.azure.com/example/x','https://evil.invalid/file','https://dev.azure.com/other/file','https://user:pass@dev.azure.com/example/file'])assert.throws(()=>lfsAction({href},remote,authorization));
+ assert.throws(()=>lfsAction({href:'https://test.blob.core.windows.net/x',header:{Authorization:authorization}},remote,authorization));
+ for(const name of ['/.git/config','/a/.GIT./config','/GIT~1/config','/file:stream','/../file'])assert.throws(()=>safeGitPath(name));
+});
+
+test('built-in engine preserves untouched tree modes and sends a validated descendant without subprocesses',async t=>{
+ const {builtInUpload}=require('../electron/upload-engine.cjs');
+ const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'dex-engine-test-')));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const payload=Buffer.from([0,255,1,128]),file=path.join(root,'git.exe');await fs.writeFile(file,payload);const stat=await fs.stat(file);
+ const prior='b'.repeat(40),existing=[{name:'keep.sh',mode:'100755',oid:'c'.repeat(40)},{name:'link',mode:'120000',oid:'d'.repeat(40)},{name:'module',mode:'160000',oid:'e'.repeat(40)}],rootOid=objectId('tree',treeBody(existing));let head=prior,received;
+ const client={head:async()=>head,request:async(_host,_project,route)=>{
+  if(route.endsWith('/commits/'+prior))return {treeId:rootOid};
+  if(route.endsWith('/trees/'+rootOid))return {treeEntries:existing.map(e=>({relativePath:e.name,mode:e.mode,objectId:e.oid}))};
+  throw Error('Unexpected API route');
+ }};
+ const transport=async(url,options)=>{
+  assert.equal(new URL(url).hostname,'dev.azure.com');assert.equal(options.redirect,'error');
+  if(String(url).includes('info/refs'))return new Response(Buffer.concat([packet('# service=git-receive-pack\n'),Buffer.from('0000'),packet(prior+' refs/heads/main\0report-status\n'),Buffer.from('0000')]));
+  const chunks=[];for await(const chunk of options.body)chunks.push(chunk);received=Buffer.concat(chunks);
+  const size=parseInt(received.subarray(0,4).toString(),16);head=received.subarray(4,size).toString().split(' ')[1];
+  return new Response(Buffer.concat([packet('unpack ok\n'),packet('ok refs/heads/main\n'),Buffer.from('0000')]));
+ };
+ const actor={id:'synthetic',name:'Example Uploader',email:'uploader@example.invalid'};
+ const plan={actor,organization:'example',project:'sandbox',repo:'repo',branch:'main',head:prior,source:root,files:[{full:file,destination:'/git.exe',relative:'git.exe',size:4,mtimeMs:stat.mtimeMs}],bytes:4,message:'Synthetic upload'};
+ const result=await builtInUpload(plan,{client,token:'synthetic',bearer:true,transport});assert.equal(result.commit,head);
+ let offset=parseInt(received.subarray(0,4).toString(),16)+4;const pack=received.subarray(offset);assert.equal(pack.subarray(0,4).toString(),'PACK');
+ const decoded=[];offset=12;
+ for(let i=0;i<pack.readUInt32BE(8);i++){
+  let value=pack[offset++],type=(value>>4)&7;while(value&128)value=pack[offset++];
+  const inflated=zlib.inflateSync(pack.subarray(offset,-20),{info:true});offset+=inflated.engine.bytesWritten;decoded.push({type,body:inflated.buffer});
+ }
+ const tree=decoded.find(o=>o.type===2).body;assert.deepEqual(tree,treeBody([...existing,{name:'git.exe',mode:'100644',oid:objectId('blob',payload)}]));
+ const commit=decoded.find(o=>o.type===1).body.toString();assert.ok(commit.includes('parent '+prior+'\n'));assert.ok(commit.includes('author Example Uploader <uploader@example.invalid>'));assert.ok(commit.includes('committer Example Uploader <uploader@example.invalid>'));
+ assert.equal(objectId('commit',Buffer.from(commit)),head);assert.deepEqual(decoded.find(o=>o.type===3).body,payload);
+ await assert.rejects(()=>builtInUpload(plan,{client,token:'synthetic',bearer:true,transport}),/branch changed/);
+});
+
+test('Git server packets stream across arbitrary byte boundaries',async()=>{
+ const input=Buffer.concat([packet('é packet\n'),Buffer.from('0000')]),output=[];
+ for await(const part of packetStream((async function*(){for(const byte of input)yield Buffer.from([byte]);})()))output.push(part);
+ assert.deepEqual(output,[Buffer.from('é packet\n'),null]);
+ await assert.rejects(async()=>{for await(const _ of packetStream((async function*(){yield Buffer.from('0008ab');})())){}},/Incomplete/);
+});

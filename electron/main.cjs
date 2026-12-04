@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, clipboard } = require('electron');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
@@ -7,7 +7,7 @@ const { sameIdentity } = require('./identity.cjs');
 const { redactDiagnostics, TransferLogs } = require('./diagnostics.cjs');
 const { RELEASES_URL, checkForUpdates } = require('./updates.cjs');
 const { sortNamed } = require('./core.cjs');
-const { LFS_THRESHOLD, safeGitPath, checkNativeGit, nativeGitUpload } = require('./git-upload.cjs');
+const { LFS_THRESHOLD, safeGitPath, builtInUpload } = require('./upload-engine.cjs');
 const { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, ZERO, id } = require('./core.cjs');
 
 const webMode = process.argv.includes('--web');
@@ -59,6 +59,10 @@ async function localList(folder) {
 }
 handler('info', () => ({ version: app.getVersion(), platform: process.platform, webMode }));
 handler('transfer-logs', ({id,after=0}) => transferLogs.read(id,after));
+handler('transfer-copy', ({id}) => {
+  const text=transferLogs.read(id).entries.map(entry=>'['+entry.time+'] '+entry.text).join('\n');
+  clipboard.writeText(text);return true;
+});
 handler('updates-check', async () => {updateResult=undefined;updateResult=await checkForUpdates(app.getVersion());return updateResult;});
 handler('updates-open', async () => {await shell.openExternal(updateResult?.url||RELEASES_URL);return true;});
 handler('quit', () => { idle(); setTimeout(() => app.quit(), 200); return true; });
@@ -134,9 +138,8 @@ handler('prepare', async options => {
       Object.assign(plan, { repo: options.repo, branch: options.branch, destination: remotePath(options.path), message: String(options.message || 'Upload files with DevOps Explorer').trim().slice(0, 500) });
       plan.head = await client.head(plan.project, plan.repo, plan.branch, controller.signal);
       const existing = plan.head === ZERO ? [] : await client.items(plan.project, plan.repo, plan.branch, '/', true, controller.signal);
-      plan.uploadMethod = scan.files.length > 1000 || scan.bytes > 40 * 1024 * 1024 || scan.files.some(f => f.size > 20 * 1024 * 1024 || path.posix.basename(f.relative) === '.gitattributes') || existing.some(f => path.posix.basename(f.path) === '.gitattributes') ? 'git' : 'api';
-      plan.lfsCount = scan.files.filter(f => f.size >= LFS_THRESHOLD).length;
-      if (plan.uploadMethod === 'git') await checkNativeGit(controller.signal);
+      plan.uploadMethod = scan.files.length > 1000 || scan.bytes > 40 * 1024 * 1024 || scan.files.some(f => f.size > 20 * 1024 * 1024 || path.posix.basename(f.relative) === '.gitattributes') || existing.some(f => path.posix.basename(f.path) === '.gitattributes') ? 'engine' : 'api';
+      plan.lfsCount = scan.files.filter(f => f.size >= LFS_THRESHOLD && path.posix.basename(f.relative) !== '.gitattributes').length;
       const index = new Map(existing.map(f => [f.path.toLowerCase(), f]));
       const targets = new Set();
       for (const f of plan.files) {
@@ -174,7 +177,7 @@ handler('upload', async options => {
     progress({phase:'preparing',bytes:0,total:plan.bytes,message:'Verified upload identity.',detail:`Uploading as ${identity.name} <${identity.email}> (Azure DevOps identity ${identity.id}).`});
     let result;
     if (plan.mode === 'repos') {
-      result = plan.uploadMethod === 'git' ? await nativeGitUpload(plan, { token, bearer: client.bearer, signal, progress, useLfs: options.useLfs !== false }) : await client.push(plan, plan.files, plan.source, signal, progress);
+      result = plan.uploadMethod === 'engine' ? await builtInUpload(plan, { client, token, bearer: client.bearer, signal, progress, useLfs: options.useLfs !== false }) : await client.push(plan, plan.files, plan.source, signal, progress);
     } else {
       // Copy a frozen selection into an app-owned temp directory. Never run installers or scripts.
       staging = await fs.mkdtemp(path.join(os.tmpdir(), 'devops-explorer-'));

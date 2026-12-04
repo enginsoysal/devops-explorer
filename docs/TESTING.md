@@ -127,3 +127,19 @@ On 2026-12-04 the 30 automated tests, TypeScript/Vite build, desktop/browser smo
 - ZIP size: **158,782,630 bytes**. SHA-256: `9e3849cfdb18b74a4e2f6844d39151951dda8c19cafacc2bf656c8f90d064141`.
 
 Windows executables remain unsigned. Synthetic fixtures only were used; no customer packages were uploaded.
+
+## 0.4.0 validation
+
+The installed Git transport tests were replaced with built-in protocol regression tests. Coverage includes canonical object hashes, large object-size headers, mode/UTF-8-aware tree ordering, binary pack decompression/trailer validation, packet framing, attribute matching/anchoring/quoted UTF-8, nested filter precedence, hostile LFS addresses/credential forwarding, decorative Azure usernames, and a complete mocked descendant push preserving untouched executable/link/submodule modes. A selected file named git.exe is treated only as data.
+
+Desktop/browser smoke tests verify Copy logs receives the entire sanitized timestamped log, default Auto-scroll reaches the bottom of an overflowing log, disabling retains the chosen position, and re-enabling returns to the newest entry. Existing identity, failure, update and large-review tests remain.
+
+Run the authorized synthetic sandbox checks with DEX_TEST_ORG / DEX_TEST_PROJECT:
+
+- `node scripts/identity-azure-smoke.cjs`: REST and engine author/committer/authenticated-pusher round-trip. Passed 2026-12-04; engine commit `a370f988`.
+- `npm run test:engine:azure`: 1,002 files including a 51 MiB LFS payload, with PATH cleared after obtaining the credential. Remote pointer and fresh payload SHA-256 match; stale-head rejection passes. This proves Git/Git LFS executables are not used.
+- `node scripts/protocol-azure-smoke.cjs`: initialize an empty sandbox repository, upload/read/hash a 41 MiB ordinary Git blob without LFS, and detect unchanged content. Passed 2026-12-04; initial commit `1627dc7d`.
+
+Published-package and CI results are recorded after release verification. Older sections describe their respective releases.
+
+Local 0.4.0 validation on 2026-12-04: 32 automated tests, TypeScript/Vite build, desktop/browser copy/scroll flows, live desktop Git/Artifacts publishing, and the 1,002-file/51 MiB LFS hash round-trip passed. npm audit reported zero vulnerabilities. The latest status parser also streams server packets and sanitizes complete UTF-8 diagnostic lines across packet boundaries.

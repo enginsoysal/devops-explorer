@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.3.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.4.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -45,20 +45,20 @@ Tenant discovery is unauthenticated and validates the returned tenant identifier
 
 The portable root executable is a small C# launcher. It only starts the fixed relative `app/DevOps Explorer.exe` path and optionally forwards the fixed `--web` switch. Keep the complete distribution together in a trusted folder; replacing its runtime executable can change what the launcher runs. Both launcher and runtime remain unsigned.
 
-## Native Git transport (0.2.0)
+## Built-in repository transport (0.4.0)
 
-Git runs with an app-owned temporary configuration, no repository hooks, controlled LFS filters, no inherited credential helpers, host-scoped HTTPS credentials, and no redirect following. Uploaded software is not executed. Authentication is passed to child environments, not stored in remote URLs or argument strings. Git/LFS can write its own diagnostics and caches inside the temporary repository; forced exits can leave those files behind. Normal cleanup removes the temporary repository.
+Large and attribute-aware uploads use our own Git pack/smart-HTTP and LFS basic-transfer implementation with Node built-ins. No Git/Git LFS executable, hook, repository configuration program, or uploaded software is executed. The earlier external Git/partial-clone implementation is removed. Ordinary uploaded bytes are preserved; unsupported custom clean filters/macros fail before committing. Temporary snapshots and packs may contain private files and remain after forced exit.
 
-There are no application-defined upload size/count maxima. The authenticated loopback API also has no fixed request-body ceiling for selected filenames; its secret and origin checks remain required. Actual system-resource exhaustion can still fail an operation.
-
-## Installed tool paths (0.3.0)
-
-Git and Git LFS are resolved to absolute installed paths before processing staged content. LFS filter commands also use the installed absolute executable path. Native child environments exclude working-directory executable lookup and relative PATH entries. This prevents selected files named `git.exe` or `git-lfs.exe` from being run as tools. A regression test stages non-executable files with those names and verifies installed Git, Git LFS, and the actual LFS clean filter still work. Version 0.2.0 was withdrawn during final validation; use 0.3.0.
+HTTPS, fixed Azure service URLs, disabled redirects, validated LFS action hosts, expected old branch ID, server status, and final head checks protect the transfer boundary. Azure credentials are not forwarded to object-storage hosts. File/object/pack integrity is checked; this is not a signed commit or independent security audit. No app-defined upload size/count quota is introduced.
 
 ## Identity, diagnostics, and manual updates (0.3.0)
 
 Git authors and committers use the Azure DevOps authenticated credential owner's name/email, verified by the backend at connection, preparation, and upload. Renderer-supplied identity overrides are not accepted. Git metadata is user-changeable and unsigned; the server's authenticated pusher record is distinct. Shared credentials are unsuitable for identifying separate human operators.
 
-Verbose transfer logs live in backend memory for this process session and are available through the existing authenticated local API/IPC boundary. Known raw and Basic-encoded tokens, authorization headers, token JSON fields, URL query strings (including signed URLs), and terminal control codes are filtered. Tool output is framed into complete UTF-8 lines before filtering, including secrets split across process chunks. File contents and HTTP credential traces are not logged. Paths, filenames, account names, emails, and server diagnostics can still be sensitive: review before sharing. No app diagnostic log file is persisted; normal Git/CLI temporary cache behavior still applies.
+Verbose transfer logs live in backend memory for this process session and are available through the existing authenticated local API/IPC boundary. Known raw and Basic-encoded tokens, authorization headers, token JSON fields, URL query strings (including signed URLs), and terminal control codes are filtered. Tool output is framed into complete UTF-8 lines before filtering, including secrets split across process chunks. File contents and HTTP credential traces are not logged. Paths, filenames, account names, emails, and server diagnostics can still be sensitive: review before sharing. No app diagnostic log file is persisted; normal CLI temporary cache behavior still applies.
 
 **Check for updates** explicitly contacts the fixed public GitHub latest-release API with the app version and no Azure credentials. There is no startup/background check or automatic download/install. The backend constructs trusted GitHub release links rather than accepting arbitrary URLs from the renderer or release response. GitHub may see ordinary request metadata such as your network address. Updates do not modify an active transfer.
+
+## Log copying and scrolling (0.4.0)
+
+Copy logs formats only the already sanitized backend log for the requested session transfer and writes it to the OS clipboard on explicit click. It includes all currently retained entries, not only visible lines. The clipboard can retain private paths/account details after the app closes, and other local software may read it; review before sharing. Auto-scroll changes only the visible position, never logging or redaction.

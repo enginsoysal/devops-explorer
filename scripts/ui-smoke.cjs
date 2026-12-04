@@ -73,6 +73,10 @@ const { startWebServer } = require('../electron/web-server.cjs');
     await completedDetails.locator('summary').click();
     await completedDetails.getByLabel('Transfer diagnostic log').getByText('Upload confirmed by Azure DevOps.',{exact:false}).waitFor();
     const diagnosticText=await completedDetails.getByLabel('Transfer diagnostic log').innerText();
+    await completedDetails.getByRole('button',{name:'Copy logs',exact:true}).click();
+    await completedDetails.getByText('Copied',{exact:true}).waitFor();
+    assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),diagnosticText);
+    assert.equal(await completedDetails.getByLabel('Auto-scroll',{exact:true}).isChecked(),true);
     assert.ok(!diagnosticText.includes('synthetic-test-token'));assert.ok(!diagnosticText.includes(Buffer.from(':synthetic-test-token').toString('base64')));
     const push = await app.evaluate(() => global.__lastPush);
     assert.deepEqual(push.commits[0].author,{name:'Example Uploader',email:'uploader@example.invalid'});assert.deepEqual(push.commits[0].committer,push.commits[0].author);
@@ -123,6 +127,7 @@ const { startWebServer } = require('../electron/web-server.cjs');
 
     // Test the production HTTP transport and React browser adapter with synthetic backend data.
     const browserActor={id:'synthetic-user',name:'Example Uploader',email:'uploader@example.invalid'};
+    let browserCopied='',browserLogCount=120;
     const methods = {
       info:()=>({version:require('../package.json').version,webMode:true}),
       connect:()=>({organization:'example-org',projects:[{id:'p',name:'Example project'}],actor:browserActor}),
@@ -130,8 +135,9 @@ const { startWebServer } = require('../electron/web-server.cjs');
       repos:()=>[{id:'r',name:'Example repository',defaultBranch:'main'}],branches:()=>[{name:'main'}],'remote-list':()=>[],
       prepare:()=>({id:'browser-transfer',actor:browserActor,count:1,bytes:4,overwrites:0,skipped:[],lfsCount:0,uploadMethod:'api',files:[{name:'package.bin',size:4,overwrite:false}],destination:'Example repository / main'}),
       upload:()=>({commit:'fedcba123456'}),
-      'transfer-logs':({after=0})=>({entries:[{time:'synthetic-time',text:'Synthetic browser transfer confirmed.'}].slice(after),cursor:1}),
+      'transfer-logs':({after=0})=>{const entries=Array.from({length:browserLogCount},(_,i)=>({time:'synthetic-time',text:'Synthetic browser transfer confirmed. Line '+i}));return {entries:entries.slice(after),cursor:entries.length};},
       'updates-check':()=>({currentVersion:require('../package.json').version,latestVersion:'9.0.0',available:true,url:'https://github.com/enginsoysal/devops-explorer/releases/tag/v9.0.0'}),
+      'transfer-copy':()=>{browserCopied=Array.from({length:browserLogCount},(_,i)=>'[synthetic-time] Synthetic browser transfer confirmed. Line '+i).join('\n');return true;},
       quit:()=>true
     };
     web = await startWebServer({directory:path.resolve(__dirname,'../dist'),getProgress:()=>null,invoke:async(method,args)=>({ok:true,data:methods[method]?.(...args)})});
@@ -156,8 +162,19 @@ const { startWebServer } = require('../electron/web-server.cjs');
     const browserDetails=bp.locator('.history-item details');
     assert.equal(await browserDetails.evaluate(el=>el.open),false);await browserDetails.locator('summary').click();
     await bp.getByLabel('Transfer diagnostic log').getByText('Synthetic browser transfer confirmed.',{exact:false}).waitFor();
+    const log=bp.getByLabel('Transfer diagnostic log');
+    await bp.waitForFunction(()=>{const el=document.querySelector('[aria-label="Transfer diagnostic log"]');return el&&el.scrollHeight>el.clientHeight&&el.scrollTop+el.clientHeight>=el.scrollHeight-2;});
+    await browserDetails.getByRole('button',{name:'Copy logs',exact:true}).click();await browserDetails.getByText('Copied',{exact:true}).waitFor();
+    assert.equal(browserCopied,await log.innerText());
+    await browserDetails.getByLabel('Auto-scroll',{exact:true}).uncheck();
+    await log.evaluate(el=>{el.scrollTop=0;});
+    browserLogCount=121;await log.getByText('Line 120',{exact:false}).waitFor();
+    assert.equal(await log.evaluate(el=>el.scrollTop),0);
+    await browserDetails.getByLabel('Auto-scroll',{exact:true}).check();
+    browserLogCount=125;await log.getByText('Line 124',{exact:false}).waitFor();
+    await bp.waitForFunction(()=>{const el=document.querySelector('[aria-label="Transfer diagnostic log"]');return el&&el.scrollTop+el.clientHeight>=el.scrollHeight-2;});
     await browserDetails.locator('summary').click();await browserDetails.locator('summary').click();
-    assert.equal((await bp.getByLabel('Transfer diagnostic log').innerText()).match(/Synthetic browser transfer confirmed/g).length,1);
+    assert.equal((await bp.getByLabel('Transfer diagnostic log').innerText()).match(/Synthetic browser transfer confirmed/g).length,125);
     await bp.getByRole('button',{name:'About',exact:true}).click();
     await bp.getByRole('button',{name:'Check for updates',exact:true}).click();
     await bp.getByText('An update is available.',{exact:false}).waitFor();

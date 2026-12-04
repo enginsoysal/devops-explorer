@@ -1,6 +1,6 @@
 {
   "name": "devops-explorer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A transparent, open-source two-pane file uploader for Azure DevOps.",
   "author": "Engin Soysal",
   "license": "MIT",
@@ -19,7 +19,7 @@
     "notices": "node scripts/notices.cjs",
     "test:azure:ui": "node scripts/azure-ui-smoke.cjs",
     "icon": "node scripts/icon.cjs",
-    "test:git:azure": "node scripts/git-azure-smoke.cjs"
+    "test:engine:azure": "node scripts/engine-azure-smoke.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

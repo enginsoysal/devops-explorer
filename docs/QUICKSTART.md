@@ -1,4 +1,4 @@
-# Quick start — DevOps Explorer 0.3.0
+# Quick start — DevOps Explorer 0.4.0
 
 ## Launch
 
@@ -34,7 +34,7 @@ Only projects your identity can access will be listed. Account/tenant mismatch a
 
 The selected item names are preserved. Selecting a folder called `ExampleApp` uploads `ExampleApp/...` below the current remote folder. Selecting files inside that folder uploads those files directly below the current remote folder.
 
-There are no application-defined upload size or file-count limits. Large/attribute-aware selections require installed Git for Windows with Git LFS. Files from 50 MiB are proposed for LFS and require explicit tracking/configuration confirmation. Empty folders and `.git` metadata are not uploaded. Branch policies remain in force.
+There are no application-defined upload size or file-count limits. Large/attribute-aware selections use the built-in engine, without installed Git/Git LFS tools. Files from 50 MiB are proposed for LFS and require explicit tracking/configuration confirmation. Empty folders and `.git` metadata are not uploaded. Branch policies remain in force.
 
 ## Publish a software package
 
@@ -67,7 +67,7 @@ Click **Cancel** while preparing or uploading. Cancellation is best effort; copy
 | Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
 | CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
 | Branch changed | Refresh, review the new destination state, then prepare again. |
-| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.3.0. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.4.0. |
 | Package version exists | Use a new version; versions are immutable. |
 | Git/Azure rejects the upload | Read the server error and check repository policy; see LARGE-UPLOADS.md. |
 | Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |
@@ -77,7 +77,7 @@ For large software folders, see `LARGE-UPLOADS.md`. The previous REST-upload cap
 
 ## Verbose transfer details
 
-Under **Transfers**, click **Verbose details** to expand the running transfer's timestamped steps and tool output. It starts collapsed. You can collapse it again without stopping collection. Completed and stopped transfers keep their details for the current process session. Details may include private file paths and account information; review before sharing. Restarting the app clears this session history. Network percentage remains unavailable; staging reaching 100% does not mean indexing, LFS, or the remote push has finished.
+Under **Transfers**, click **Verbose details** to expand the running transfer's timestamped steps and tool output. It starts collapsed. You can collapse it again without stopping collection. Completed and stopped transfers keep their details for the current process session. **Copy logs** copies the complete currently retained sanitized log, including lines above or below the visible area. **Auto-scroll** is enabled by default and follows new entries at the bottom. Turn it off to read earlier output without jumping; turning it on jumps back to the latest entry. Clipboard contents are managed by Windows and remain until replaced. Details may include private file paths and account information; review before sharing. Restarting the app clears this session history. Network percentage remains unavailable; staging reaching 100% does not mean indexing, LFS, or the remote push has finished.
 
 ## Check for updates
 

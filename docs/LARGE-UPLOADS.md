@@ -1,37 +1,29 @@
 # Large installers, packages, and folders
 
-DevOps Explorer 0.2.1 has **no application-defined maximum file size, selection size, or file count**. Azure DevOps permissions, storage/transfer policies, network availability, and available local resources still apply. The previous 20 MiB / 40 MiB / 1,000-file rejection is removed.
+DevOps Explorer 0.4.0 has **no application-defined maximum file size, selection size, or file count**. Azure permissions, repository/transfer policies, network availability, filesystem limits, and available local resources still apply.
 
-## Automatic upload routing
+## Built-in upload engine
 
-Small, attribute-free repository selections can use the REST uploader. A larger selection, or a repository containing `.gitattributes`, uses the installed Git client. The old size/count values are only routing thresholds now; they do not reject uploads.
+Small attribute-free selections can use the existing Azure REST uploader. Larger selections or repositories with attributes use our own streaming Git/LFS protocol implementation, written with Node built-ins. Neither route requires installed or bundled Git/Git LFS executables. The app does not clone, fetch a partial repository, run git add, execute uploaded software, or use global Git configuration. This removes the partial-clone/indexing step that could fail with fetch-pack / TF401035 missing-object errors. A genuinely missing server-side tree/attribute object can still require repository repair; the app cannot invent it.
 
-The Git route requires **Git for Windows with Git LFS**, installed separately and available to the app. No Git distribution is silently installed or bundled. Universal Packages remain available as another destination, not a mandatory workaround for an app limit.
+Only metadata for affected trees and relevant attribute files is read. Unselected files, directories, executable modes, symbolic-link entries, and submodules remain referenced by their existing object IDs. Selected files become checked temporary snapshots. The engine creates blob/tree/commit objects and a compressed pack incrementally on disk, sends it through authenticated Git smart HTTP, and requires both a successful server status and the expected branch head. The commit is a descendant of the reviewed head; the protocol's expected old object ID rejects concurrent changes. There is no automatic retry after uncertain results.
 
-## Git LFS
+## Git LFS protocol
 
-Files from **50 MiB** are automatically proposed for Git LFS. This is a storage-routing threshold, not a maximum. Before uploading, review the explicit confirmation to track these files and update the repository's root `.gitattributes`. Other clients need Git LFS to retrieve the actual contents rather than pointer files.
+Files from **50 MiB** are proposed for LFS after explicit confirmation to update root `.gitattributes`. This is a storage suggestion/routing threshold, not a maximum. Choose **Repository rules only** to avoid adding rules; Azure decides whether an ordinary upload is accepted. Existing LFS rules still apply. The engine implements the standard LFS basic batch/upload/verification protocol itself; it does not run git-lfs. Other Git clients still need LFS support to retrieve LFS-tracked binaries.
 
-You can instead choose **Repository rules only** in the review. This does not add LFS rules or impose a replacement size limit: existing repository attributes apply, and Azure decides whether the resulting ordinary Git/LFS push is accepted. LFS is recommended for large binaries, not a mandatory size gate imposed by DevOps Explorer.
+LFS payloads are streamed before the commit. SHA-256 validates snapshots and streamed LFS contents; Git objects and the pack have their standard SHA-1 integrity checks. An interrupted or rejected branch update can leave unreferenced LFS objects in Azure. Refresh before retrying.
 
-The upload makes one commit containing selected files and, when needed, the LFS tracking configuration. Existing repository attributes are restored and used. If a nested attribute overrides LFS for a large file, the app stops before pushing rather than silently putting the large binary into the Git object database. Resolve the conflicting attributes or choose another destination.
+Root and nested attribute patterns, quoted filenames, glob patterns, and explicit filter unset/reset rules determine LFS selection. Nested overrides of proposed root LFS tracking stop the operation before a commit. Existing matching LFS rules are reused without repeatedly appending duplicate rules. Custom attribute macros and non-LFS clean filters are rejected with an actionable error; external filter programs are never executed. The engine preserves uploaded bytes and does not apply text/EOL/encoding conversions. Upload actual file contents, not unhydrated LFS pointer files. Custom endpoints from `.lfsconfig` are not used; LFS goes to the selected Azure repository.
 
-Git LFS objects are transferred before the branch commit. If the branch changes, a policy rejects the commit, or the transfer is interrupted, unreferenced LFS objects can already have reached Azure. Refresh before retrying. No automatic retry occurs.
+## Temporary space, cancellation, and errors
 
-## Azure limits remain Azure's responsibility
+Keep free temporary-drive space for selected snapshots plus a compressed repository pack. Large LFS payloads are represented by small pointers in that pack. There is no app-defined space quota; actual disk-full/filesystem errors are reported. Snapshotting a single file may finish before cancellation takes effect. Hashing, compression, and network transfers honor cancellation. Cleanup removes only the owned temporary directory while the process remains running. Crashes can leave `devops-explorer-engine-*` directories containing private selected files. Review before deleting them.
 
-Azure documents a 5 GB ordinary Git push limit and different treatment for LFS objects. Repositories can also enforce their own file-size and branch policies. DevOps Explorer does not bypass those policies or impose a replacement upload-size maximum. A server rejection is reported with the Git/Azure error, with credentials redacted.
+The authenticated uploader's name/email are used as both author and committer. They are shown before upload. Azure's authenticated pusher is separately recorded. Branch protection and storage policies remain enforced; author metadata is not a tamper-proof audit record.
 
-References: [Azure Git limits](https://learn.microsoft.com/en-us/azure/devops/repos/git/limits), [large files and LFS](https://learn.microsoft.com/en-us/azure/devops/repos/git/manage-large-files), and [Azure partial clone support](https://devblogs.microsoft.com/devops/git-partial-clone-now-supported-in-azure-devops/).
+**Verbose details** shows preparation, hashing, pack construction, LFS bytes sent, server progress, and confirmation. It starts collapsed. **Copy logs** copies all currently retained sanitized entries; **Auto-scroll** starts enabled and can be disabled for reading. Logs and selected paths can be sensitive. Network bytes sent do not themselves mean the server accepted the commit.
 
-## Temporary space and integrity
+The review's first 100 alphabetically sorted paths are a display preview, not a file-count limit.
 
-The Git route uses an isolated temporary repository. It fetches the branch tree with blobless shallow fetch and checks out attribute files only, preserving unselected files in the Git index. Azure may transfer additional objects needed to evaluate attributes.
-
-Selected files are copied to staging, and Git/LFS creates its object caches there. Leave enough free space for the selection, Git/LFS caches, and fetched metadata. There is no app-defined space quota; an actual disk-full or filesystem error is reported if resources run out. Source files are checked before and after copying. Uploaded software is never executed.
-
-Repository hooks and inherited external filters are not executed. The controlled LFS filter and built-in Git attribute handling are used. Text attributes may normalize line endings as they would in Git. Commits from this route use the `DevOps Explorer` author identity; Azure still records the authenticated pusher. Global Git configuration is not changed.
-
-The temporary repository is removed after completion, cancellation, or error when the process remains running. A crash/forced exit can leave selected files, Git/LFS objects, and tool diagnostics in the system temporary directory. Review leftover `devops-explorer-git-*` directories before removing them.
-
-The review shows the first 100 alphabetically sorted source paths for readability and the complete total count. This display preview does not limit the number of files uploaded.
+Protocol references: [Git pack format](https://git-scm.com/docs/gitformat-pack), [Git smart HTTP](https://git-scm.com/docs/gitprotocol-http), [LFS batch](https://github.com/git-lfs/git-lfs/blob/main/docs/api/batch.md), [LFS basic transfer](https://github.com/git-lfs/git-lfs/blob/main/docs/api/basic-transfers.md), [Azure Git limits](https://learn.microsoft.com/en-us/azure/devops/repos/git/limits).

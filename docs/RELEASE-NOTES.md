@@ -1,19 +1,15 @@
-# DevOps Explorer 0.3.0
+# DevOps Explorer 0.4.0
 
-## Verified upload identity
+## Troubleshooting logs
 
-The active Azure DevOps credential owner's name/email are shown after connecting and in **Uploading as** before upload. Both REST and native Git commits use that identity as author and committer. The backend rechecks before sending and stops if identity changes. The default commit message is unchanged. Existing commits are not rewritten. Git metadata is not a tamper-proof audit record; Azure's authenticated pusher record remains separate.
+**Copy logs** copies the complete currently retained sanitized transfer log, including entries outside the visible area. **Auto-scroll** starts enabled and follows new lines; disable it to read earlier entries and enable it to return to the bottom. Verbose details remains collapsed by default. Logs may contain private paths/account information; review before sharing. Copying is explicit and the OS controls clipboard lifetime.
 
-## Expandable verbose details
+## Our own Git/LFS upload engine
 
-**Transfers → Verbose details** starts collapsed. Expand it for timestamped preparation, Git/LFS, publishing, and result diagnostics. Completed/stopped transfers retain their log for this process session. Known tokens and authorization details are filtered; paths, filenames, and account information may still be sensitive. Review before sharing. No file contents or HTTP credential traces are logged. Network upload percentage is not available.
+Repository uploads no longer require installed or bundled Git/Git LFS executables. An original publisher built with Node standard libraries handles streamed Git objects/packs, authenticated smart HTTP, LFS basic batch/upload/verification, and exact branch concurrency. The partial-clone/fetch/index step behind the earlier fetch-pack/TF401035 failure is removed. Existing unselected tree entries/modes are preserved without downloading their file contents.
 
-## Correct versions and manual updates
+No app-defined upload size/count limits. Verified author/committer, alphabetical browsing, explicit overwrite/LFS consent, session-only credentials, MFA-aware Microsoft sign-in, and clean portable root remain. Azure policies still decide acceptance. No automatic retry follows an uncertain result.
 
-The obsolete sidebar version is removed. Header, About, runtime, and native launcher derive their version from the same package version. **About → Check for updates** checks GitHub only on request, without Azure credentials. Open a release and update manually; no automatic download, installation, or modification of active transfers.
+The engine preserves uploaded bytes. Supported attribute patterns choose LFS; custom macros and non-LFS clean filters fail clearly before committing. Custom LFS endpoints and text/EOL/encoding conversion are not applied. See docs/LARGE-UPLOADS.md. Official Azure CLI remains required for Microsoft CLI sign-in and Universal Packages; PAT repository uploads do not need it.
 
-## Portable layout and existing behavior
-
-Extract the complete ZIP into a fresh folder. Only `DevOps Explorer.exe` and `Open in browser.cmd` are root files; runtime and English documentation remain in subfolders. No application-defined upload size/count limits. Alphabetical browsing lists, explicit replacement/LFS confirmation, tenant-aware Microsoft sign-in, and MFA remain supported.
-
-Windows binaries remain unsigned. SHA-256 checksums verify integrity, not publisher identity. Source is MIT licensed.
+Extract the full ZIP into a fresh folder. Only DevOps Explorer.exe and Open in browser.cmd are root files. Windows builds remain unsigned; checksums verify integrity rather than publisher identity. Source is MIT licensed.
