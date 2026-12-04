@@ -6,6 +6,8 @@
 
 The final pinned-tool implementation also passed the authorized live native upload test: 1,002 files, a 51 MiB binary, exact source SHA-256 in the remote LFS pointer, fresh resolved-content download with the same size/hash, and rejection of a stale reviewed branch head. The earlier 0.2.0 release was withdrawn during final validation; use 0.2.1.
 
+The [0.2.1 release workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47318476714) passed. The published ZIP was downloaded and its checksum verified; the extracted native launcher, desktop UI, large-upload review, and local browser UI passed smoke tests. Published ZIP SHA-256: `3259aed9370db78d3e1d77a837a36dc1c368a0c721a30dabe545af84ceefcfb4`.
+
 ## 0.2.0 validation
 
 On 2026-12-04, 22 automated tests passed. They include alphabetical sorting across API pages, natural numeric/case-insensitive ordering, native Git credential/path boundaries, batched LFS pointer parsing, and real Git lookup of filenames containing spaces and brackets. The TypeScript/Vite build and dependency audit passed (0 reported vulnerabilities).
