@@ -1,0 +1,72 @@
+# Quick start — DevOps Explorer 0.1.0
+
+## Launch
+
+Extract the complete Windows ZIP into a folder you can write to. Do not copy only the executable: the adjacent Electron runtime files are required.
+
+- **Desktop:** open `DevOps Explorer.exe`.
+- **Browser:** open `Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.
+
+The release is unsigned. Follow your organization's software approval policy. No administrator access is requested by the application.
+
+## Connect
+
+Enter your organization name or URL, such as `https://dev.azure.com/your-organization/`.
+
+Choose an authentication method:
+
+1. **Existing Azure CLI sign-in:** install Azure CLI separately and run `az login` in your own terminal. Select the appropriate tenant/account if necessary. Then click **Connect** in the app.
+2. **Personal Access Token:** enter a PAT you created in Azure DevOps. Use minimum permissions and a short expiry. The app does not save it to disk.
+
+Only projects your identity can access will be listed. Account/tenant mismatch and organization restrictions can prevent connection even when your browser is already signed in.
+
+## Upload files to Git
+
+1. Click **Choose folder** on the left and choose your applications folder.
+2. Click folder names to browse; use checkboxes to select files or folders for upload. Checking a folder includes its descendants. Selection is cleared when you navigate to another local folder.
+3. On the right, select **Repositories**, a project, a repository, and a branch. Click remote folders to select the upload location.
+4. Enter an upload description, which becomes the commit message.
+5. Click **Review upload**. Verify the destination, file count, total size, and replacements. The dialog displays the first 100 file paths and the total count.
+6. If replacing files, tick the explicit replacement confirmation.
+7. Click **Upload files**. Wait for the confirmed result and commit ID in Transfers.
+
+The selected item names are preserved. Selecting a folder called `ExampleApp` uploads `ExampleApp/...` below the current remote folder. Selecting files inside that folder uploads those files directly below the current remote folder.
+
+Limits: 1,000 files, 20 MiB per file, 40 MiB combined. Empty folders and `.git` metadata are not uploaded. Branch policies remain in force.
+
+## Publish a software package
+
+Install the prerequisites separately:
+
+```powershell
+az extension add --name azure-devops
+az login
+```
+
+Then:
+
+1. Choose local files/folders using the same left-hand pane.
+2. Select **Artifacts packages**, a project, and an existing feed. Feed creation is managed in Azure DevOps, not in this version of the app.
+3. Enter a lowercase package name such as `example-app` and a new version such as `1.0.0`.
+4. Review and upload. The complete selection is published as one Universal Package, preserving selected top-level names.
+
+Existing package versions cannot be overwritten or reused. Increase the version for another upload. A temporary copy of your selection is made on the system temporary drive and removed after completion, cancellation, or error when the process remains running. After a crash, manually inspect leftover `devops-explorer-*` folders in your Windows temporary directory before removing them.
+
+## Cancellation and retry
+
+Click **Cancel** while preparing or uploading. Cancellation is best effort; copying one large file can finish before cancellation takes effect. If a request has already been accepted by Azure DevOps, it may succeed even if the client loses its connection. Refresh the destination, verify the result, then review a new upload if necessary. The app does not retry automatically.
+
+## Troubleshooting
+
+| Message or symptom | Action |
+| --- | --- |
+| Azure CLI is missing | Install Azure CLI separately and restart the app, or use a PAT for Repos. |
+| azure-devops extension missing | Run `az extension add --name azure-devops` yourself. |
+| Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
+| CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
+| Branch changed | Refresh, review the new destination state, then prepare again. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.1.0. |
+| Package version exists | Use a new version; versions are immutable. |
+| Selection exceeds Git limits | Switch to Artifacts for installers or use a smaller selection. |
+| Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |
+| App blocked by policy | Ask your IT team to review the source/build; do not bypass their controls. |

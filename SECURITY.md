@@ -1,0 +1,40 @@
+# Security and trust
+
+DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect the source and build pipeline before approving it for your environment.
+
+## Release status
+
+Version 0.1.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+
+## What the app does
+
+- Reads only the local folder selected through its native chooser and descendants.
+- Connects to the Azure DevOps organization you specify using official HTTPS endpoints.
+- Writes to the selected repository branch or package feed only after upload review.
+- Keeps Azure credentials in backend memory during the session.
+- Uses official Azure CLI tooling for Universal Packages when that feature is selected.
+- Runs a session-authenticated, loopback-only server if browser mode is explicitly selected.
+
+## What it does not do
+
+- No telemetry, advertising, startup registration, updater, elevated installation, or installed background service.
+- No execution of uploaded software, scripts, installers, or macros.
+- No token persistence implemented by the app.
+- No bypass of branch policies, feed permissions, antivirus, or enterprise application controls.
+
+## Important limits
+
+- Other hidden files are included unless they are `.git` metadata or links. Check selections for secrets before uploading.
+- Temporary package copies may remain after a forced exit/crash. They can contain the selected private files.
+- An interrupted upload may already have been accepted by Azure DevOps. Refresh before retrying.
+- Azure CLI can use credentials configured outside the app and can download Microsoft's ArtifactTool. Review its configuration and your organization's approval requirements.
+- Unsigned binaries may be blocked by Windows or corporate policy. Do not disable protective controls to run them.
+- This first release has no independent penetration test or supply-chain attestation claim.
+
+## Reporting a vulnerability
+
+Use the repository's private vulnerability reporting feature if available, or contact the maintainer through their GitHub profile. Do not publish credentials or exploit details in a public issue. For ordinary bugs, open a GitHub issue with redacted reproduction steps.
+
+## Dependencies
+
+The main process uses Node.js built-ins and Electron. The UI bundles React and Lucide icons. Build tools are development dependencies. See `package-lock.json`, `THIRD_PARTY_NOTICES.md`, and the Electron/Chromium license files shipped in the portable distribution. Run `npm audit` before each release; an empty report is not a comprehensive security review.

@@ -1,0 +1,50 @@
+# Testing
+
+## Automated checks
+
+```powershell
+npm test
+npm run build
+npm run test:ui
+npm audit
+```
+
+`npm test` uses Node's built-in test runner to check destination validation, binary preservation, local-file change detection, symlink/junction exclusion, permission errors, Git request concurrency, package validation, and local browser transport authorization/origin/path boundaries.
+
+`npm run test:ui` launches the actual Electron application with synthetic Azure API responses. It drives connection, local folder selection, project/repository selection, review, upload, and the confirmed result, and checks the exact binary payload sent by the main process. It also checks the built frontend through the real loopback transport in headless Microsoft Edge. Edge must be installed. No real Azure credentials are used by this test. Temporary fixture files and captured screenshots are excluded from Git.
+
+## Authorized live integration test
+
+This test **writes** synthetic Git commits, creates a test feed if absent, and publishes a new Universal Package version. Run only with explicit authorization in a dedicated private sandbox project. Never use a production repository or real customer package for this test.
+
+Prerequisites: Azure CLI, the `azure-devops` extension, `az login`, and an existing empty or test-only Git repository in the sandbox.
+
+```powershell
+$env:DEX_TEST_ORG = 'your-organization'
+$env:DEX_TEST_PROJECT = 'DevOps-Explorer-Sandbox'
+npm run test:azure
+```
+
+The script obtains credentials internally and does not print tokens. It tests:
+
+- Creating nested Git content and verifying a binary file byte-for-byte through the service.
+- Rejecting an old branch head, preventing accidental concurrent replacement.
+- Updating existing files in a new commit.
+- Listing/creating the test feed, publishing/listing a Universal Package, downloading it with the official CLI, and verifying exact binary bytes.
+
+It leaves synthetic remote fixtures for inspection. It removes its local temporary files. Customer application folders are never used.
+
+## Release validation record
+
+Results on Windows x64, 2026-12-04:
+
+- Automated core and local HTTP boundary tests: **9 passed**.
+- TypeScript check and Vite production build: **passed**.
+- `npm audit`: **0 reported vulnerabilities** at the time checked, including build dependencies.
+- Desktop UI smoke test with synthetic service responses: **passed**.
+- Browser UI test through authenticated loopback transport in Microsoft Edge: **passed**.
+- Live Azure Repos integration in an authorized private sandbox: **passed**, including binary read-back, stale-head rejection, and replacements.
+- Live Azure Artifacts integration: **passed**, including publish, listing, download, and binary read-back.
+- Full desktop UI against the authorized live sandbox: **passed** for both Git upload and Universal Package staging/publishing.
+
+The live tests used generated fixtures only. No customer application package was uploaded. Packaged release and GitHub workflow results are recorded below after verification; unsigned publisher identity and independent security review remain outside this release.

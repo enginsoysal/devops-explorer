@@ -1,0 +1,21 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const { startWebServer } = require('../electron/web-server.cjs');
+test('browser API is loopback-only, session-authenticated, origin-checked, and does not expose source', async t => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'dex-web-'));
+  await fs.writeFile(path.join(directory, 'index.html'), '<h1>test</h1>');
+  const instance = await startWebServer({ directory, invoke: async method => ({ ok:true, data:method }), getProgress: () => ({phase:'complete'}) });
+  t.after(async () => { instance.server.closeAllConnections(); await new Promise(resolve => instance.server.close(resolve)); await fs.rm(directory, {recursive:true,force:true}); });
+  assert.equal(instance.server.address().address, '127.0.0.1');
+  const page = await fetch(instance.origin); assert.equal(page.status, 200); assert.ok(page.headers.get('content-security-policy').includes("frame-ancestors 'none'"));
+  const options = { method:'POST', headers: {'Content-Type':'application/json'}, body:JSON.stringify({method:'info'}) };
+  assert.equal((await fetch(instance.origin+'/api', options)).status,403);
+  options.headers.Authorization = 'Bearer '+instance.url.split('#')[1];
+  assert.deepEqual(await (await fetch(instance.origin+'/api',options)).json(), {ok:true,data:'info'});
+  options.headers.Origin='https://evil.example';
+  assert.equal((await fetch(instance.origin+'/api',options)).status,403);
+  assert.notEqual((await fetch(instance.origin+'/%2e%2e%2felectron/main.cjs')).status,200);
+});

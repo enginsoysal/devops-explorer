@@ -1,0 +1,82 @@
+{
+  "name": "devops-explorer",
+  "version": "0.1.0",
+  "description": "A transparent, open-source two-pane file uploader for Azure DevOps.",
+  "author": "Engin Soysal",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "start": "electron .",
+    "web": "electron . --web",
+    "test": "node --test tests/*.test.cjs",
+    "package": "npm run build && electron-builder --win zip --x64",
+    "package:dir": "npm run build && electron-builder --win --dir --x64",
+    "test:ui": "node scripts/ui-smoke.cjs",
+    "test:azure": "node scripts/azure-smoke.cjs",
+    "notices": "node scripts/notices.cjs",
+    "test:azure:ui": "node scripts/azure-ui-smoke.cjs",
+    "icon": "node scripts/icon.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0",
+    "lucide-react": "1.87.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  },
+  "overrides": {
+    "minimatch": "^11.0.8",
+    "tar": "^8.0.2"
+  },
+  "build": {
+    "appId": "io.github.enginsoysal.devopsexplorer",
+    "productName": "DevOps Explorer",
+    "artifactName": "DevOps-Explorer-${version}-windows-${arch}.${ext}",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "LICENSE",
+      "package.json"
+    ],
+    "extraFiles": [
+      {
+        "from": "scripts/Open in browser.cmd",
+        "to": "Open in browser.cmd"
+      },
+      {
+        "from": "docs/QUICKSTART.md",
+        "to": "START-HERE.md"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.md",
+        "to": "THIRD_PARTY_NOTICES.md"
+      }
+    ],
+    "win": {
+      "target": [
+        "zip"
+      ],
+      "signExecutable": false,
+      "icon": "assets/icon.ico"
+    },
+    "asar": true,
+    "copyright": "Copyright 2026 Engin Soysal"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/enginsoysal/devops-explorer.git"
+  },
+  "homepage": "https://github.com/enginsoysal/devops-explorer"
+}
