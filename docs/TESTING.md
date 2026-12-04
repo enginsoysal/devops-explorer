@@ -58,3 +58,15 @@ Results on Windows x64, 2026-12-04:
 - Full desktop UI against the authorized live sandbox: **passed** for both Git upload and Universal Package staging/publishing.
 
 The live tests used generated fixtures only. No customer application package was uploaded. The local packaged executable smoke test and initial GitHub Windows checks also passed. The tag workflow repeats the packaged smoke test before publishing. Unsigned publisher identity and independent security review remain outside this release.
+
+### Published 0.1.0 verification
+
+- [Tagged Windows build and release workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47307252783): **passed**, including the packaged executable smoke test.
+- [Release v0.1.0](https://github.com/enginsoysal/devops-explorer/releases/tag/v0.1.0): published on 2026-12-04 with the Windows ZIP and checksums.
+- The published ZIP was downloaded again, its SHA-256 verified, and its extracted executable passed the desktop UI upload smoke test. The browser frontend/loopback transport test also passed.
+- Executable metadata identifies **DevOps Explorer 0.1.0.0**, publisher/company **Engin Soysal**. Authenticode status is **NotSigned**, as documented.
+- ZIP size: **153,645,116 bytes**. SHA-256:
+
+```text
+3222280edda1b1c94c0b8e33833a21e8ecd172634d02405132dcd84b24516056
+```

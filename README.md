@@ -108,6 +108,7 @@ All documentation is maintained in English. Any behavior change must update the 
 - Azure DevOps Services only; no on-premises Azure DevOps Server, TFVC, GitHub destination, or generic FTP/SFTP connection in 0.1.0.
 - Uploads only: no downloads, remote delete, rename, editor, background sync, or cross-repository copying.
 - One active transfer at a time; transfer results are session-only. No automatic retry or byte-level resume.
+- Git LFS filters are not applied by this REST uploader. Use Artifacts or a Git/LFS client for files that must be stored through LFS.
 - Local `.git` directories and symbolic links/junctions are excluded. Other hidden files are included; review your selection for credentials or private data. Empty directories are not uploaded.
 - Network upload percentage is not available. The UI shows file-preparation progress and an indeterminate indicator while waiting for server confirmation.
 - An interrupted request may already have reached Azure DevOps. Refresh the destination before retrying.
