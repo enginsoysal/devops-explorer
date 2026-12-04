@@ -2,6 +2,11 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
+## Unreleased
+
+- Refresh public screenshots with fictional demo data, add upload-review/diagnostic views, and provide a dedicated GitHub social-preview image.
+- Add a reproducible screenshot capture command and document image privacy and sharing setup.
+
 ## 0.4.1 — 2026-12-04
 
 - Honor server-requested chunked framing for LFS PUT uploads instead of replacing it with Content-Length.

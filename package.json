@@ -19,7 +19,8 @@
     "notices": "node scripts/notices.cjs",
     "test:azure:ui": "node scripts/azure-ui-smoke.cjs",
     "icon": "node scripts/icon.cjs",
-    "test:engine:azure": "node scripts/engine-azure-smoke.cjs"
+    "test:engine:azure": "node scripts/engine-azure-smoke.cjs",
+    "screenshots": "npm run build && node scripts/capture-screenshots.cjs"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

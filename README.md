@@ -6,6 +6,21 @@ DevOps Explorer is fully open source under the [MIT License](LICENSE). Version *
 
 ![DevOps Explorer desktop interface](docs/images/desktop.png)
 
+*Current interface with fictional demo data and a sanitized local path. No customer files or real account details are shown.*
+
+<details>
+<summary>More screenshots: upload review and transfer diagnostics</summary>
+
+**Review the destination and verified uploader before sending.**
+
+![Upload review with a fictional verified uploader](docs/images/upload-review.png)
+
+**Expand transfer details, copy the log, and follow new entries automatically.**
+
+![Transfer diagnostics with Copy logs and Auto-scroll](docs/images/transfer-details.png)
+
+</details>
+
 ## Get started
 
 1. Download the Windows x64 ZIP from [Releases](https://github.com/enginsoysal/devops-explorer/releases).
@@ -110,6 +125,7 @@ The portable download includes Electron's Chromium/Node runtime, so it is substa
 - [Security and trust](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
+- [Screenshots and sharing images](docs/SCREENSHOTS.md)
 
 All documentation is maintained in English. Any behavior change must update the related Markdown documentation in the same contribution.
 
