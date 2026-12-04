@@ -1,3 +1,4 @@
+const actor={id:'synthetic-user',name:'Example Uploader',email:'uploader@example.invalid'};
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -61,7 +62,8 @@ test('binary upload is one commit with optimistic branch concurrency', async t =
   const { files, bytes } = await scanSelection(root, ['data.bin']); files[0].destination = '/apps/data.bin';
   let payload;
   const client = new AzureClient('org', 'private', false, async (_url, options) => { payload=JSON.parse(options.body); return new Response(JSON.stringify({ pushId: 1, commits: [{commitId:'abc'}] }), { headers: {'Content-Type':'application/json'} }); });
-  const result = await client.push({project:'p',repo:'r',branch:'main',head:ZERO,existing:[],bytes,message:'test'}, files, root, undefined, () => {});
+  const result = await client.push({actor,project:'p',repo:'r',branch:'main',head:ZERO,existing:[],bytes,message:'test'}, files, root, undefined, () => {});
+  assert.deepEqual(payload.commits[0].author,{name:actor.name,email:actor.email});assert.deepEqual(payload.commits[0].committer,payload.commits[0].author);
   assert.equal(result.commit, 'abc'); assert.equal(payload.refUpdates[0].oldObjectId, ZERO); assert.equal(payload.commits.length, 1);
   assert.deepEqual(Buffer.from(payload.commits[0].changes[0].newContent.content, 'base64'), Buffer.from([0,255,127]));
 });

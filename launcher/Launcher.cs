@@ -3,12 +3,13 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
+[assembly: AssemblyInformationalVersion("__APP_VERSION__")]
 [assembly: AssemblyTitle("DevOps Explorer")]
 [assembly: AssemblyProduct("DevOps Explorer")]
 [assembly: AssemblyCompany("Engin Soysal")]
 [assembly: AssemblyCopyright("Copyright 2026 Engin Soysal. MIT License.")]
-[assembly: AssemblyVersion("0.2.1.0")]
-[assembly: AssemblyFileVersion("0.2.1.0")]
+[assembly: AssemblyVersion("__APP_ASSEMBLY_VERSION__")]
+[assembly: AssemblyFileVersion("__APP_ASSEMBLY_VERSION__")]
 internal static class Launcher {
   [STAThread]
   private static void Main(string[] args) {

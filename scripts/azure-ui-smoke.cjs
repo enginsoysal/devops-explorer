@@ -8,7 +8,7 @@ const os = require('node:os');
   if (!org || !project || !project.toLowerCase().includes('sandbox')) throw new Error('Set an explicitly authorized DEX_TEST_ORG and sandbox DEX_TEST_PROJECT.');
   const root=await fs.mkdtemp(path.join(os.tmpdir(),'dex-real-ui-'));
   await fs.mkdir(path.join(root,'ExampleApp'));
-  await fs.writeFile(path.join(root,'ExampleApp','package.bin'),Buffer.from([0,255,1,128]));
+  await fs.writeFile(path.join(root,'ExampleApp','package.bin'),require('node:crypto').randomBytes(16));
   const env={...process.env}; delete env.ELECTRON_RUN_AS_NODE;
   const app=await electron.launch({args:[path.resolve(__dirname,'..')],env});
   const page=await app.firstWindow(); page.setDefaultTimeout(120000);
@@ -23,6 +23,7 @@ const os = require('node:os');
     await page.getByLabel('Repository').selectOption({label:project});
     await page.getByRole('button',{name:'Review upload',exact:true}).click();
     await page.getByRole('dialog',{name:'Review your upload'}).waitFor();
+    await page.locator('.review-identity strong').waitFor();
     const overwrite=page.getByText('Replace the 1 existing files listed above.');
     if (await overwrite.isVisible()) await overwrite.click();
     await page.getByRole('button',{name:'Upload 1 files',exact:true}).click();
@@ -41,5 +42,8 @@ const os = require('node:os');
     console.log('PASS real desktop app: package review, local staging, Azure CLI publish, feed refresh and confirmed result.');
     await fs.mkdir(path.resolve(__dirname,'../work'),{recursive:true});
     await page.screenshot({path:path.resolve(__dirname,'../work/live-ui.png'),fullPage:true});
-  } finally {await app.close();await fs.rm(root,{recursive:true,force:true});}
+  } finally {
+    let timer;await Promise.race([app.close(),new Promise(resolve=>{timer=setTimeout(()=>{try{require('node:child_process').execFileSync('taskkill.exe',['/PID',String(app.process().pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{}resolve();},10000);})]);clearTimeout(timer);
+    await fs.rm(root,{recursive:true,force:true});
+  }
 })().catch(e=>{console.error(e.message);process.exitCode=1;});

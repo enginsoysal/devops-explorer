@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.2.1 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.3.0 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -17,7 +17,7 @@ Version 0.2.1 Windows binaries are **unsigned**. A SHA-256 checksum detects chan
 
 ## What it does not do
 
-- No telemetry, advertising, startup registration, updater, elevated installation, or installed background service.
+- No telemetry, advertising, startup registration, automatic update installation, elevated installation, or installed background service.
 - No execution of uploaded software, scripts, installers, or macros.
 - No token persistence implemented by the app.
 - No bypass of branch policies, feed permissions, antivirus, or enterprise application controls.
@@ -51,6 +51,14 @@ Git runs with an app-owned temporary configuration, no repository hooks, control
 
 There are no application-defined upload size/count maxima. The authenticated loopback API also has no fixed request-body ceiling for selected filenames; its secret and origin checks remain required. Actual system-resource exhaustion can still fail an operation.
 
-## Installed tool paths (0.2.1)
+## Installed tool paths (0.3.0)
 
-Git and Git LFS are resolved to absolute installed paths before processing staged content. LFS filter commands also use the installed absolute executable path. Native child environments exclude working-directory executable lookup and relative PATH entries. This prevents selected files named `git.exe` or `git-lfs.exe` from being run as tools. A regression test stages non-executable files with those names and verifies installed Git, Git LFS, and the actual LFS clean filter still work. Version 0.2.0 was withdrawn during final validation; use 0.2.1.
+Git and Git LFS are resolved to absolute installed paths before processing staged content. LFS filter commands also use the installed absolute executable path. Native child environments exclude working-directory executable lookup and relative PATH entries. This prevents selected files named `git.exe` or `git-lfs.exe` from being run as tools. A regression test stages non-executable files with those names and verifies installed Git, Git LFS, and the actual LFS clean filter still work. Version 0.2.0 was withdrawn during final validation; use 0.3.0.
+
+## Identity, diagnostics, and manual updates (0.3.0)
+
+Git authors and committers use the Azure DevOps authenticated credential owner's name/email, verified by the backend at connection, preparation, and upload. Renderer-supplied identity overrides are not accepted. Git metadata is user-changeable and unsigned; the server's authenticated pusher record is distinct. Shared credentials are unsuitable for identifying separate human operators.
+
+Verbose transfer logs live in backend memory for this process session and are available through the existing authenticated local API/IPC boundary. Known raw and Basic-encoded tokens, authorization headers, token JSON fields, URL query strings (including signed URLs), and terminal control codes are filtered. Tool output is framed into complete UTF-8 lines before filtering, including secrets split across process chunks. File contents and HTTP credential traces are not logged. Paths, filenames, account names, emails, and server diagnostics can still be sensitive: review before sharing. No app diagnostic log file is persisted; normal Git/CLI temporary cache behavior still applies.
+
+**Check for updates** explicitly contacts the fixed public GitHub latest-release API with the app version and no Azure credentials. There is no startup/background check or automatic download/install. The backend constructs trusted GitHub release links rather than accepting arbitrary URLs from the renderer or release response. GitHub may see ordinary request metadata such as your network address. Updates do not modify an active transfer.

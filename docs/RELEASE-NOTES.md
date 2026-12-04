@@ -1,17 +1,19 @@
-# DevOps Explorer 0.2.1
+# DevOps Explorer 0.3.0
 
-## Large application installers and packages
+## Verified upload identity
 
-No application-defined maximum file size, total upload size, or selected-file count. Large/attribute-aware repository selections automatically use installed Git for Windows with Git LFS. Files from 50 MiB are proposed for LFS, with explicit review confirmation before updating root `.gitattributes`. This is a routing threshold, not a size cap. Azure and repository policies remain enforced. Read docs/LARGE-UPLOADS.md for dependencies, temporary space, and how other clients retrieve LFS files.
+The active Azure DevOps credential owner's name/email are shown after connecting and in **Uploading as** before upload. Both REST and native Git commits use that identity as author and committer. The backend rechecks before sending and stops if identity changes. The default commit message is unchanged. Existing commits are not rewritten. Git metadata is not a tamper-proof audit record; Azure's authenticated pusher record remains separate.
 
-## Alphabetical lists
+## Expandable verbose details
 
-Projects, repositories, branches, feeds, packages, review paths, skipped items, sign-in methods, and transfer entries sort alphabetically, ignoring letter case and using natural numeric order. Both explorers keep folders first. Project sorting covers all retrieved API pages.
+**Transfers → Verbose details** starts collapsed. Expand it for timestamped preparation, Git/LFS, publishing, and result diagnostics. Completed/stopped transfers retain their log for this process session. Known tokens and authorization details are filtered; paths, filenames, and account information may still be sensitive. Review before sharing. No file contents or HTTP credential traces are logged. Network upload percentage is not available.
 
-## Portable layout
+## Correct versions and manual updates
 
-Extract into a new folder. `DevOps Explorer.exe` and `Open in browser.cmd` are in the root. Runtime files are in `app/`; English guides and licenses are in `docs/`.
+The obsolete sidebar version is removed. Header, About, runtime, and native launcher derive their version from the same package version. **About → Check for updates** checks GitHub only on request, without Azure credentials. Open a release and update manually; no automatic download, installation, or modification of active transfers.
 
-Microsoft tenant selection and MFA remain handled by official Microsoft sign-in. This Windows build remains unsigned. Checksums verify integrity, not publisher identity.
+## Portable layout and existing behavior
 
-The final validation also pins installed Git/Git LFS tools and filters to absolute paths. Uploaded executable filenames cannot shadow those tools. Version 0.2.0 was withdrawn before delivery; use this 0.2.1 release.
+Extract the complete ZIP into a fresh folder. Only `DevOps Explorer.exe` and `Open in browser.cmd` are root files; runtime and English documentation remain in subfolders. No application-defined upload size/count limits. Alphabetical browsing lists, explicit replacement/LFS confirmation, tenant-aware Microsoft sign-in, and MFA remain supported.
+
+Windows binaries remain unsigned. SHA-256 checksums verify integrity, not publisher identity. Source is MIT licensed.

@@ -16,7 +16,7 @@ const {cliCredential}=require('../electron/auth.cjs');
     for(let i=0;i<51;i++){const chunk=crypto.randomBytes(1024*1024);hash.update(chunk);await handle.write(chunk);}await handle.close();const expected=hash.digest('hex');
     for(let start=0;start<1001;start+=32)await Promise.all(Array.from({length:Math.min(32,1001-start)},(_,offset)=>{const i=start+offset;return fs.writeFile(path.join(root,'ExampleApp',`file-${i}.txt`),'Synthetic fixture '+i+'\n');}));
     const scan=await scanSelection(root,['ExampleApp']);scan.files.forEach(f=>f.destination=`/native-${stamp}/${f.relative}`);
-    const plan={organization,project,repo:repo.id,branch:repo.defaultBranch,head:await client.head(project,repo.id,repo.defaultBranch),source:root,files:scan.files,bytes:scan.bytes,message:'test: native upload and Git LFS synthetic fixtures'};
+    const plan={actor:await client.currentIdentity(),organization,project,repo:repo.id,branch:repo.defaultBranch,head:await client.head(project,repo.id,repo.defaultBranch),source:root,files:scan.files,bytes:scan.bytes,message:'test: native upload and Git LFS synthetic fixtures'};
     console.log('Fixture ready: '+scan.files.length+' files. Starting native Git transfer.');
     let phase='';
     const result=await nativeGitUpload(plan,{token:credential.accessToken,bearer:true,progress:p=>{if(p.phase!==phase){phase=p.phase;console.log('Native transfer phase: '+phase);}}});assert.equal(result.lfsFiles,1);

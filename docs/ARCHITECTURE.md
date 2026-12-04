@@ -27,7 +27,7 @@ A native dialog authorizes the root folder. Browsing is confined to its resolved
 6. Recheck local files before and after reading, Base64-encode their contents, and submit one Azure DevOps Pushes request with the original branch head as `oldObjectId`.
 7. Record the server-confirmed result. There is no automatic retry after uncertain network failure.
 
-REST requests use Azure DevOps API version 7.1, official service hosts, HTTPS, and disabled redirects. No local Git installation or cloning is required.
+REST requests use Azure DevOps API version 7.1 (except unversioned `connectionData` identity discovery), official service hosts, HTTPS, and disabled redirects. No local Git installation or cloning is required.
 
 ## Universal Packages transfer
 
@@ -60,3 +60,11 @@ The authenticated loopback transport has no fixed selection-request byte ceiling
 Only LFS object IDs found in the selected staged files are sent through `git lfs push --object-id`; the uploader does not scan unrelated history for LFS transfers. Batched Git object metadata avoids reading ordinary large blobs into Node memory. Git automatic maintenance is disabled inside the temporary repository. On Windows, the CLI bridge resolves the official Azure CLI Python runtime and passes arguments directly to it, avoiding batch-wrapper interpretation of filenames/arguments.
 
 Native tool executables are resolved from absolute installed PATH entries and called by absolute path. Git LFS filters use the same pinned executable. The native child PATH excludes relative entries and disables Windows implicit current-directory executable lookup. Staged programs cannot replace the uploader’s tools.
+
+## Identity, diagnostics, and versioning (0.3.0)
+
+`identity.cjs` maps only connectionData's authenticatedUser into a validated immutable upload-plan identity. `main.cjs` rechecks it before submission. `core.cjs` sets explicit REST commit author/committer fields; `git-upload.cjs` sets isolated user configuration and both GIT_AUTHOR_* and GIT_COMMITTER_* variables, overriding inherited settings. Neither route accepts renderer identity fields.
+
+`diagnostics.cjs` frames UTF-8 tool output, redacts credentials, and retains per-transfer timestamped entries in memory. Summary progress remains concise; `transfer-logs` returns entries after a numeric cursor. React's native details element starts collapsed and polls only while expanded. Logs remain available for completed/stopped transfers during the session, in chronological execution order. Browsing and result lists retain alphabetical ordering. Native stdout containing file contents is never logged; safe command summaries and relevant tool output are included.
+
+`updates.cjs` implements only an explicit public GitHub stable-release check with semantic version comparison and fixed trusted release URLs. The UI's separate check state does not interrupt transfers. The package version supplies UI branding, Electron runtime metadata, and generated C# launcher metadata. No separate sidebar version is rendered.

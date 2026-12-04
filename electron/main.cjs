@@ -3,16 +3,25 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const os = require('node:os');
 const { cliCredential } = require('./auth.cjs');
+const { sameIdentity } = require('./identity.cjs');
+const { redactDiagnostics, TransferLogs } = require('./diagnostics.cjs');
+const { RELEASES_URL, checkForUpdates } = require('./updates.cjs');
 const { sortNamed } = require('./core.cjs');
 const { LFS_THRESHOLD, safeGitPath, checkNativeGit, nativeGitUpload } = require('./git-upload.cjs');
 const { AzureClient, organization, remotePath, inside, scanSelection, readUnchanged, runAz, packageIdentity, ZERO, id } = require('./core.cjs');
 
 const webMode = process.argv.includes('--web');
 const routes = new Map();
-let lastProgress = null, webServer;
+let lastProgress = null, webServer, actor, updateResult, activeTransferId;
+const transferLogs=new TransferLogs();
 let window, client, token = '', authMode = 'pat', root = '', selectedDirectory = '', busy = false, controller, prepared;
 const plans = new Map();
-function progress(data) { lastProgress = data; if (window && !window.isDestroyed()) window.webContents.send('transfer-progress', data); }
+function progress(data) {
+  const message=redactDiagnostics(data.message,[token]);
+  transferLogs.append(activeTransferId,redactDiagnostics(data.detail??data.message,[token]));
+  lastProgress={phase:data.phase,bytes:data.bytes,total:data.total,message,transferId:activeTransferId};
+  if (window && !window.isDestroyed()) window.webContents.send('transfer-progress', lastProgress);
+}
 function idle() { if (busy) throw new Error('Wait for the current transfer to finish.'); }
 function connected() { if (!client) throw new Error('Connect to Azure DevOps first.'); return client; }
 function handler(name, callback) {
@@ -20,7 +29,7 @@ function handler(name, callback) {
     try { return { ok: true, data: await callback(...args) }; }
     catch (error) {
       let message = error?.message || 'Operation failed.';
-      if (token) message = message.split(token).join('[redacted]');
+      message=redactDiagnostics(message,[token]);
       return { ok: false, error: message };
     }
   };
@@ -49,6 +58,9 @@ async function localList(folder) {
   return { path: resolved, root, entries };
 }
 handler('info', () => ({ version: app.getVersion(), platform: process.platform, webMode }));
+handler('transfer-logs', ({id,after=0}) => transferLogs.read(id,after));
+handler('updates-check', async () => {updateResult=undefined;updateResult=await checkForUpdates(app.getVersion());return updateResult;});
+handler('updates-open', async () => {await shell.openExternal(updateResult?.url||RELEASES_URL);return true;});
 handler('quit', () => { idle(); setTimeout(() => app.quit(), 200); return true; });
 handler('local-choose', async () => {
   idle();
@@ -61,6 +73,7 @@ handler('local-choose', async () => {
 handler('local-list', async folder => { idle(); clearPlans(); return localList(folder || root); });
 async function connectSession(options, signal) {
   clearPlans();
+  client=undefined;token='';actor=undefined;
   const org = organization(options.organization);
   let nextToken = String(options.token || '').trim(), bearer = false;
   if (options.auth === 'cli' || options.auth === 'login') {
@@ -76,15 +89,16 @@ async function connectSession(options, signal) {
     if (bearer && /expired|invalid|denied/.test(e.message)) throw new Error('This Microsoft account cannot access the selected organization. Choose "Sign in / switch Microsoft account" and use the correct work account. Organization membership and access policies still apply.');
     throw e;
   }
-  client = candidate; token = nextToken; authMode = bearer ? 'cli' : 'pat';
-  return { organization: org, projects };
+  const identity=await candidate.currentIdentity(signal);
+  client = candidate; token = nextToken; actor=identity; authMode = bearer ? 'cli' : 'pat';
+  return { organization: org, projects, actor:{...identity} };
 }
 handler('connect', async options => {
   idle(); busy = true; controller = new AbortController();
   try { return await connectSession(options, controller.signal); }
   finally { busy = false; controller = undefined; }
 });
-handler('disconnect', () => { idle(); client = undefined; token = ''; clearPlans(); return true; });
+handler('disconnect', () => { idle(); client = undefined; token = ''; actor=undefined; clearPlans(); return true; });
 handler('repos', project => { idle(); return connected().repos(project); });
 handler('branches', (project, repo) => { idle(); return connected().branches(project, repo); });
 handler('remote-list', async options => {
@@ -99,12 +113,16 @@ handler('prepare', async options => {
   idle(); connected(); clearPlans();
   if (!selectedDirectory) throw new Error('Choose a local folder first.');
   const source = selectedDirectory;
+  const transferId=id();activeTransferId=transferId;transferLogs.start(transferId);
   busy = true; controller = new AbortController();
   try {
+    const identity=await client.currentIdentity(controller.signal);
+    if(!sameIdentity(actor,identity))throw new Error('The Azure DevOps identity changed. Reconnect before reviewing an upload.');
+    progress({phase:'preparing',bytes:0,total:0,message:'Verified upload identity.',detail:`Uploading as ${identity.name} <${identity.email}> (Azure DevOps identity ${identity.id}).`});
     progress({ phase: 'preparing', bytes: 0, total: 0, message: 'Scanning selected files…' });
     const scan = await scanSelection(source, options.names, controller.signal);
     if (!scan.files.length) throw new Error('No files found. Empty folders are not uploaded.');
-    const plan = { id: id(), mode: options.mode, organization: client.org, project: String(options.project || ''), source, files: scan.files, bytes: scan.bytes, skipped: scan.skipped, existing: [] };
+    const plan = { id: transferId, actor:{...identity},mode: options.mode, organization: client.org, project: String(options.project || ''), source, files: scan.files, bytes: scan.bytes, skipped: scan.skipped, existing: [] };
     if (!plan.project) throw new Error('Choose a project.');
     if (options.mode === 'artifacts') {
       packageIdentity(options.packageName, options.version);
@@ -136,7 +154,9 @@ handler('prepare', async options => {
       }
     } else throw new Error('Invalid upload mode.');
     plans.set(plan.id, plan); prepared = plan.id;
-    return { id: plan.id, count: plan.files.length, bytes: plan.bytes, overwrites: plan.existing.length, skipped: plan.skipped, uploadMethod: plan.uploadMethod, lfsCount: plan.lfsCount || 0, files: plan.files.slice(0, 100).map(f => ({ name: f.relative, size: f.size, overwrite: plan.existing.includes(f.destination) })), destination: plan.mode === 'repos' ? `${plan.organization} / ${plan.project} / ${plan.branch}${plan.destination}` : `${plan.organization} / ${plan.feedProject || '(organization)'} / ${plan.feed} / ${plan.packageName}@${plan.version}` };
+    return { id: plan.id, actor:{...plan.actor}, count: plan.files.length, bytes: plan.bytes, overwrites: plan.existing.length, skipped: plan.skipped, uploadMethod: plan.uploadMethod, lfsCount: plan.lfsCount || 0, files: plan.files.slice(0, 100).map(f => ({ name: f.relative, size: f.size, overwrite: plan.existing.includes(f.destination) })), destination: plan.mode === 'repos' ? `${plan.organization} / ${plan.project} / ${plan.branch}${plan.destination}` : `${plan.organization} / ${plan.feedProject || '(organization)'} / ${plan.feed} / ${plan.packageName}@${plan.version}` };
+  } catch(e) {
+    progress({phase:'error',bytes:0,total:0,message:'Upload preparation stopped.',detail:e.message});throw e;
   } finally { busy = false; controller = undefined; }
 });
 handler('upload', async options => {
@@ -145,9 +165,13 @@ handler('upload', async options => {
   if (!plan || plan.id !== prepared) throw new Error('Prepare the upload again.');
   if (plan.existing.length && options.allowOverwrite !== true) throw new Error('Confirm replacement of the existing files first.');
   if (plan.lfsCount && options.useLfs !== false && options.allowLfs !== true) throw new Error('Confirm Git LFS tracking and the .gitattributes update, or choose repository rules only.');
+  activeTransferId=plan.id;
   busy = true; controller = new AbortController(); const signal = controller.signal;
   let staging;
   try {
+    const identity=await client.currentIdentity(signal);
+    if(!sameIdentity(plan.actor,identity))throw new Error('The Azure DevOps identity changed. Reconnect and review the upload again.');
+    progress({phase:'preparing',bytes:0,total:plan.bytes,message:'Verified upload identity.',detail:`Uploading as ${identity.name} <${identity.email}> (Azure DevOps identity ${identity.id}).`});
     let result;
     if (plan.mode === 'repos') {
       result = plan.uploadMethod === 'git' ? await nativeGitUpload(plan, { token, bearer: client.bearer, signal, progress, useLfs: options.useLfs !== false }) : await client.push(plan, plan.files, plan.source, signal, progress);
@@ -170,14 +194,14 @@ handler('upload', async options => {
       progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: 'Publishing package with Azure CLI. Waiting for server confirmation…' });
       const args = ['artifacts', 'universal', 'publish', '--organization', `https://dev.azure.com/${plan.organization}`, '--feed', plan.feed, '--name', plan.packageName, '--version', plan.version, '--path', staging, '--description', 'Uploaded with DevOps Explorer', '--scope', plan.feedProject ? 'project' : 'organization', '--output', 'json'];
       if (plan.feedProject) args.push('--project', plan.feedProject);
-      await runAz(args, { token, signal, onLine: line => { if (line) progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: line }); } });
+      await runAz(args, { token, signal, onLine: line => { if (line) progress({ phase: 'uploading', bytes: 0, total: plan.bytes, message: 'Publishing package with Azure CLI…', detail:line }); } });
       result = { package: plan.packageName, version: plan.version };
     }
     clearPlans(); progress({ phase: 'complete', bytes: plan.bytes, total: plan.bytes, message: 'Upload confirmed by Azure DevOps.' });
     return result;
   } catch (e) {
     // A request interrupted after submission may have succeeded. Do not retry automatically.
-    clearPlans(); progress({ phase: 'error', bytes: 0, total: plan.bytes, message: 'Transfer stopped. Refresh the destination before retrying.' });
+    clearPlans(); progress({ phase: 'error', bytes: 0, total: plan.bytes, message: 'Transfer stopped. Refresh the destination before retrying.',detail:e.message });
     throw e;
   } finally {
     if (staging && path.dirname(staging) === os.tmpdir() && path.basename(staging).startsWith('devops-explorer-')) await fs.rm(staging, { recursive: true, force: true }).catch(() => {});
@@ -208,4 +232,4 @@ app.whenReady().then(async () => {
   });
 });
 app.on('window-all-closed', () => app.quit());
-app.on('before-quit', () => { controller?.abort(); webServer?.server.close(); token = ''; client = undefined; });
+app.on('before-quit', () => { controller?.abort(); webServer?.server.close(); token = ''; client = undefined; actor=undefined; });

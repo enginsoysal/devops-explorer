@@ -3,6 +3,8 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawn } = require('node:child_process');
 const { organization, remotePath, inside, ZERO } = require('./core.cjs');
+const { commitIdentity } = require('./identity.cjs');
+const { redactDiagnostics, lineOutput } = require('./diagnostics.cjs');
 const LFS_THRESHOLD = 50 * 1024 * 1024;
 let gitPathPromise,lfsPathPromise;
 async function findOnPath(name){
@@ -37,7 +39,8 @@ function safeGitPath(value) {
   if (!result || result.split('/').some(part => /^\.git[. ]*$/i.test(part) || /^git~\d[. ]*$/i.test(part) || part.includes(':'))) throw new Error('A destination path would overlap Git metadata or is invalid on Windows.');
   return result;
 }
-function gitEnvironment(base, org, token, bearer, remote, temporary, tools) {
+function gitEnvironment(base, org, token, bearer, remote, temporary, tools, identity) {
+  const actor=commitIdentity(identity);
   if(!tools||!path.isAbsolute(tools.git)||!path.isAbsolute(tools.lfs))throw new Error('Git tools must be resolved to installed absolute paths.');
   const env = { ...base };
   for (const key of Object.keys(env)) if (/^GIT_|^GCM_|^SSH_ASKPASS$|^PATH$/i.test(key)) delete env[key];
@@ -47,7 +50,7 @@ function gitEnvironment(base, org, token, bearer, remote, temporary, tools) {
     'http.followRedirects': 'false', 'credential.helper': '', 'credential.interactive': 'false',
     'core.hooksPath': path.join(temporary,'empty-hooks'), 'core.attributesFile': path.join(temporary,'empty-config'),
     'core.autocrlf': 'false', 'core.safecrlf': 'false', 'core.longpaths': 'true', 'core.protectNTFS': 'true',
-    'commit.gpgsign': 'false', 'user.name': 'DevOps Explorer', 'user.email': 'devops-explorer@users.noreply.github.com',
+    'commit.gpgsign': 'false', 'user.name': actor.name, 'user.email': actor.email,
     'gc.auto': '0', 'maintenance.auto': 'false', 'fetch.writeCommitGraph': 'false',
     'protocol.allow': 'never', 'protocol.https.allow': 'always',
     'filter.lfs.clean': lfsCommand+' clean -- %f', 'filter.lfs.smudge': lfsCommand+' smudge -- %f',
@@ -55,6 +58,7 @@ function gitEnvironment(base, org, token, bearer, remote, temporary, tools) {
     'lfs.url': remote+'/info/lfs', 'lfs.pushurl': remote+'/info/lfs'
   };
   Object.assign(env,{GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:path.join(temporary,'empty-config'),GIT_TERMINAL_PROMPT:'0',GIT_LFS_SKIP_SMUDGE:'1',GIT_LITERAL_PATHSPECS:'1',GIT_CONFIG_COUNT:String(Object.keys(settings).length)});
+  Object.assign(env,{GIT_AUTHOR_NAME:actor.name,GIT_AUTHOR_EMAIL:actor.email,GIT_COMMITTER_NAME:actor.name,GIT_COMMITTER_EMAIL:actor.email});
   env.NoDefaultCurrentDirectoryInExePath='1';
   env.PATH=[path.dirname(tools.git),path.dirname(tools.lfs),...(base.PATH||base.Path||'').split(path.delimiter).map(p=>p.replace(/^"|"$/g,'')).filter(p=>path.isAbsolute(p))].join(path.delimiter);
   Object.entries(settings).forEach(([key,value],i)=>{env['GIT_CONFIG_KEY_'+i]=key;env['GIT_CONFIG_VALUE_'+i]=value;});
@@ -66,9 +70,10 @@ async function runGit(args, {cwd,env=process.env,signal,input,onLine,token='',co
   return new Promise((resolve,reject)=>{
     const child=spawn(executable,args,{cwd,env,shell:false,windowsHide:true,stdio:['pipe','pipe','pipe']});
     let output=[],error='';
-    const redact=text=>[token,token?Buffer.from(':'+token).toString('base64'):''].filter(Boolean).reduce((value,secret)=>value.split(secret).join('[redacted]'),text).replace(/(https?:\/\/[^\s?]+)\?[^\s]+/g,'$1?[redacted]');
+    const redact=text=>redactDiagnostics(text,[token]);
+    const stderrLines=lineOutput(onLine,[token]);
     child.stdout.on('data',chunk=>output.push(chunk));
-    child.stderr.on('data',chunk=>{const line=redact(chunk.toString());error=(error+line).slice(-6000);onLine?.(line.trim().slice(-300));});
+    child.stderr.on('data',chunk=>{error=(error+chunk.toString()).slice(-6000);stderrLines.write(chunk);});
     const cancel=()=>{
       if(process.platform==='win32')spawn('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});
       else child.kill('SIGTERM');
@@ -76,6 +81,7 @@ async function runGit(args, {cwd,env=process.env,signal,input,onLine,token='',co
     signal?.addEventListener('abort',cancel,{once:true});
     child.once('error',()=>{signal?.removeEventListener('abort',cancel);reject(new Error('Git could not start. Install Git for Windows with Git LFS, then restart the app.'));});
     child.once('close',code=>{
+      stderrLines.flush();
       signal?.removeEventListener('abort',cancel);
       if(signal?.aborted)reject(new Error('Cancelled. Refresh the destination before retrying.'));
       else if(!codes.includes(code))reject(new Error(redact(error||`Git exited with code ${code}.`).slice(-3000)));
@@ -110,14 +116,21 @@ async function indexPointers(git, paths) {
 }
 
 async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=true}) {
+  const actor=commitIdentity(plan.actor);
   const tools=await resolveTools();
   const temporary=await fs.mkdtemp(path.join(os.tmpdir(),'devops-explorer-git-'));
   const repository=path.join(temporary,'repository');
   const remote=`https://dev.azure.com/${encodeURIComponent(organization(plan.organization))}/${encodeURIComponent(plan.project)}/_git/${encodeURIComponent(plan.repo)}`;
-  const env=gitEnvironment(process.env,plan.organization,token,bearer,remote,temporary,tools);
+  const env=gitEnvironment(process.env,plan.organization,token,bearer,remote,temporary,tools,actor);
   try {
     await fs.mkdir(repository);await fs.mkdir(path.join(temporary,'empty-hooks'));await fs.writeFile(path.join(temporary,'empty-config'),'');
-    const git=(args,extra={})=>runGit(args,{cwd:repository,env,signal,token,onLine:line=>{if(line)progress({phase:'uploading',bytes:0,total:plan.bytes,message:line});},...extra});
+    const git=async(args,extra={})=>{
+      const step=args[0]==='lfs'?'Git LFS '+args[1]:args[0]==='add'?'Indexing selected files and preparing Git objects': 'Git '+args[0];
+      progress({phase:'uploading',bytes:0,total:plan.bytes,message:step+'…',detail:'> git '+args.map(arg=>JSON.stringify(arg)).join(' ')});
+      const result=await runGit(args,{cwd:repository,env,signal,token,onLine:line=>{if(line)progress({phase:'uploading',bytes:0,total:plan.bytes,message:step+'…',detail:line});},...extra});
+      if(['commit','push','init','fetch'].includes(args[0])&&result.output.trim())progress({phase:'uploading',bytes:0,total:plan.bytes,message:step+' completed.',detail:result.output});
+      return result;
+    };
     await git(['init','--initial-branch='+plan.branch,'--template=']);
     await git(['remote','add','origin',remote]);
     progress({phase:'uploading',bytes:0,total:plan.bytes,message:'Reading the branch tree without checking out existing application files…'});

@@ -37,3 +37,11 @@ The application does not implement credential persistence. Azure CLI separately 
 The local server listens on `127.0.0.1` and requires a random per-launch secret, delivered in the launch URL fragment and stored in the tab's `sessionStorage`. That secret authorizes the local application; it is not an Azure credential. Do not share the launch URL. The fragment is removed after loading.
 
 Host and Origin checks protect the local API; no wildcard CORS access is allowed. Azure credentials are not returned by the backend. A user-entered PAT passes through the local browser request once, and its input is cleared after connection.
+
+## Verified upload identity (0.3.0)
+
+The app reads the authenticated user from the selected organization's `_apis/connectionData?connectOptions=1` endpoint using exactly the active credential. It displays the name and email after connecting and in **Review your upload → Uploading as**. A PAT identifies its owner, not whichever account is open in Edge. Microsoft sign-in and MFA still use the selected organization's tenant.
+
+For both REST and native Git uploads, that verified name and email become **author and committer**. The commit message remains `Upload files with DevOps Explorer` unless you edit it. The app does not use a fixed application author, global Git settings, Windows account, or manually entered identity. It rechecks the identity during preparation and immediately before upload; changes require reconnection and a new review. Missing usable identity information stops the operation instead of inventing an email. Existing commits are not rewritten.
+
+These are Git metadata fields, not a cryptographic signature or tamper-proof audit trail. Azure separately records the authenticated pusher. Use Azure's server records for auditing; shared credentials identify their owner rather than the human operating them. Universal Packages use the same validated credential, without Git author/committer fields.

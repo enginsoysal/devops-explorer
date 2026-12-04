@@ -1,4 +1,4 @@
-# Quick start — DevOps Explorer 0.2.1
+# Quick start — DevOps Explorer 0.3.0
 
 ## Launch
 
@@ -28,7 +28,7 @@ Only projects your identity can access will be listed. Account/tenant mismatch a
 2. Click folder names to browse; use checkboxes to select files or folders for upload. Checking a folder includes its descendants. Selection is cleared when you navigate to another local folder.
 3. On the right, select **Repositories**, a project, a repository, and a branch. Click remote folders to select the upload location.
 4. Enter an upload description, which becomes the commit message.
-5. Click **Review upload**. Verify the destination, file count, total size, and replacements. The dialog displays the first 100 file paths and the total count.
+5. Click **Review upload**. Verify **Uploading as** (name and email), the destination, file count, total size, and replacements. The dialog displays the first 100 file paths and the total count.
 6. If replacing files, tick the explicit replacement confirmation.
 7. Click **Upload files**. Wait for the confirmed result and commit ID in Transfers.
 
@@ -67,10 +67,18 @@ Click **Cancel** while preparing or uploading. Cancellation is best effort; copy
 | Access denied | Check PAT scopes, project membership, repository permissions, and feed publisher role. |
 | CLI sign-in fails | Run `az login` for the correct tenant. A browser login or `az devops login` PAT alone does not provide an Entra token. |
 | Branch changed | Refresh, review the new destination state, then prepare again. |
-| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.2.1. |
+| Protected branch rejects upload | Choose an allowed branch. Creating a PR is outside 0.3.0. |
 | Package version exists | Use a new version; versions are immutable. |
 | Git/Azure rejects the upload | Read the server error and check repository policy; see LARGE-UPLOADS.md. |
 | Browser connection fails | Restart browser mode from the launcher. Each launch has a new local URL and session. |
 | App blocked by policy | Ask your IT team to review the source/build; do not bypass their controls. |
 
 For large software folders, see `LARGE-UPLOADS.md`. The previous REST-upload caps now only choose the transport; they no longer reject the selection.
+
+## Verbose transfer details
+
+Under **Transfers**, click **Verbose details** to expand the running transfer's timestamped steps and tool output. It starts collapsed. You can collapse it again without stopping collection. Completed and stopped transfers keep their details for the current process session. Details may include private file paths and account information; review before sharing. Restarting the app clears this session history. Network percentage remains unavailable; staging reaching 100% does not mean indexing, LFS, or the remote push has finished.
+
+## Check for updates
+
+Open **About**, then click **Check for updates**. This explicitly checks the public GitHub latest stable release; no Azure credentials are sent. If newer, click **Open release**, download and verify the checksum, and extract into a fresh folder after finishing your transfers. Nothing is installed automatically. A failed or rate-limited check does not stop transfers. The displayed app version and launcher metadata come from one package version; there is no separate sidebar version.

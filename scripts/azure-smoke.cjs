@@ -1,4 +1,5 @@
 // Opt-in integration test. Only use an authorized, dedicated PRIVATE sandbox.
+const { cliCredential } = require('../electron/auth.cjs');
 const { AzureClient, runAz, scanSelection } = require('../electron/core.cjs');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -8,7 +9,7 @@ const os = require('node:os');
 (async () => {
   const org=process.env.DEX_TEST_ORG, project=process.env.DEX_TEST_PROJECT;
   if (!org || !project || !project.toLowerCase().includes('sandbox')) throw new Error('Set DEX_TEST_ORG and DEX_TEST_PROJECT to an authorized sandbox project.');
-  const credentials=JSON.parse(await runAz(['account','get-access-token','--resource','499b84ac-1321-427f-aa17-267ca6975798','--output','json']));
+  const credentials={accessToken:(await cliCredential(org)).token};
   const client=new AzureClient(org,credentials.accessToken,true);
   const repos=await client.repos(project); if (!repos.length) throw new Error('Sandbox needs an empty Git repository.');
   const repo=repos[0].id, branch=repos[0].defaultBranch;
@@ -21,7 +22,7 @@ const os = require('node:os');
     const {files,bytes}=await scanSelection(root,['ExampleApp']);
     files.forEach(f=>f.destination=`/smoke-${stamp}/${f.relative}`);
     const head=await client.head(project,repo,branch);
-    const plan={project,repo,branch,head,existing:[],bytes,message:'test: synthetic DevOps Explorer upload'};
+    const plan={actor:await client.currentIdentity(),project,repo,branch,head,existing:[],bytes,message:'test: synthetic DevOps Explorer upload'};
     const result=await client.push(plan,files,root,undefined,()=>{});
     assert.ok(result.commit);
     const listed=await client.items(project,repo,branch,`/smoke-${stamp}`,true);

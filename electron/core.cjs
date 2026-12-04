@@ -2,6 +2,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
+const { commitIdentity, identityFromConnection } = require('./identity.cjs');
+const { redactDiagnostics, lineOutput } = require('./diagnostics.cjs');
 
 const enc = encodeURIComponent;
 const ZERO = '0'.repeat(40);
@@ -67,10 +69,10 @@ async function readUnchanged(file, root) {
 
 class AzureClient {
   constructor(org, token, bearer = false, transport = fetch) { this.org = organization(org); this.token = token; this.bearer = bearer; this.transport = transport; }
-  async request(host, project, route, { query = {}, body, signal } = {}) {
+  async request(host, project, route, { query = {}, body, signal, apiVersion = '7.1' } = {}) {
     const hostname = host === 'dev' ? 'dev.azure.com' : `${host}.dev.azure.com`;
     const url = new URL(`https://${hostname}/${enc(this.org)}/${project ? enc(project) + '/' : ''}_apis/${route}`);
-    url.searchParams.set('api-version', '7.1');
+    if (apiVersion) url.searchParams.set('api-version', apiVersion);
     for (const [k,v] of Object.entries(query)) if (v !== undefined) url.searchParams.set(k, String(v));
     let response;
     try { response = await this.transport(url, { method: body ? 'POST' : 'GET', redirect: 'error', signal: signal || AbortSignal.timeout(60000), headers: { Authorization: this.bearer ? `Bearer ${this.token}` : `Basic ${Buffer.from(':' + this.token).toString('base64')}`, Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); }
@@ -84,6 +86,9 @@ class AzureClient {
     }
     if (!(response.headers.get('content-type') || '').includes('application/json')) throw new Error('Azure DevOps returned a sign-in page instead of data. Reconnect.');
     return response.json();
+  }
+  async currentIdentity(signal) {
+    return identityFromConnection(await this.request('dev', '', 'connectionData', {apiVersion:null, query:{connectOptions:1},signal}));
   }
   async projects() {
     let result = [], skip = 0;
@@ -118,6 +123,7 @@ class AzureClient {
     return ZERO;
   }
   async push(plan, files, root, signal, progress) {
+    const actor = commitIdentity(plan.actor);
     const changes = [];
     let done = 0;
     for (const f of files) {
@@ -129,7 +135,7 @@ class AzureClient {
     checkCancelled(signal);
     progress({ phase: 'uploading', bytes: plan.bytes, total: plan.bytes, message: 'Sending one atomic commit to Azure DevOps…' });
     // Keep the response attached to this request. A cancelled/lost response can still mean the server accepted the commit.
-    const result = await this.request('dev', plan.project, `git/repositories/${enc(plan.repo)}/pushes`, { body: { refUpdates: [{ name: 'refs/heads/' + plan.branch, oldObjectId: plan.head }], commits: [{ comment: plan.message, changes }] }, signal });
+    const result = await this.request('dev', plan.project, `git/repositories/${enc(plan.repo)}/pushes`, { body: { refUpdates: [{ name: 'refs/heads/' + plan.branch, oldObjectId: plan.head }], commits: [{ comment: plan.message, author:{name:actor.name,email:actor.email},committer:{name:actor.name,email:actor.email},changes }] }, signal });
     if (result.refUpdates?.some(r => r.success === false || (r.updateStatus && r.updateStatus !== 'succeeded'))) throw new Error('Azure DevOps rejected the branch update. Refresh the destination.');
     return { commit: result.commits?.[0]?.commitId, pushId: result.pushId };
   }
@@ -151,10 +157,11 @@ function runAz(args, { token, signal, onLine } = {}) {
     const executable = windows ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe') : 'az';
     const child = spawn(executable, windows ? ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script] : args, { windowsHide: true, shell: false, env: { ...process.env, DEX_AZ_ARGS: JSON.stringify(args), ...(token ? { AZURE_DEVOPS_EXT_PAT: token } : {}), AZURE_EXTENSION_USE_DYNAMIC_INSTALL: 'no', AZURE_CORE_COLLECT_TELEMETRY: 'no' }, stdio: ['ignore', 'pipe', 'pipe'] });
     let output = '', errors = '';
+    const stdoutLines=lineOutput(onLine,[token]),stderrLines=lineOutput(onLine,[token]);
     const capture = (chunk, error) => {
       const clean = chunk.toString().split(token || '\0').join(token ? '[redacted]' : '\0');
       if (error) errors = (errors + clean).slice(-16000); else output = (output + clean).slice(-100000);
-      onLine?.(clean.trim().slice(-300));
+      if(onLine)(error?stderrLines:stdoutLines).write(chunk);
     };
     child.stdout.on('data', c => capture(c, false)); child.stderr.on('data', c => capture(c, true));
     const cancel = () => {
@@ -164,9 +171,10 @@ function runAz(args, { token, signal, onLine } = {}) {
     signal?.addEventListener('abort', cancel, { once: true });
     child.once('error', () => { signal?.removeEventListener('abort', cancel); reject(new Error('Azure CLI could not start. Install Azure CLI and its azure-devops extension, then restart the app.')); });
     child.once('close', code => {
+      stdoutLines.flush(); stderrLines.flush();
       signal?.removeEventListener('abort', cancel);
       if (signal?.aborted) reject(new Error('Cancelled. Refresh the destination before retrying.'));
-      else if (code !== 0) reject(new Error((errors || output || 'Azure CLI failed.').slice(-2000)));
+      else if (code !== 0) reject(new Error(redactDiagnostics((errors || output || 'Azure CLI failed.').slice(-2000),[token])));
       else resolve(output);
     });
     if (signal?.aborted) cancel();

@@ -106,3 +106,13 @@ The live tests used generated fixtures only. No customer application package was
 Regression tests cover sorting projects across API pages, case-insensitive natural ordering of all destination selectors, and folder-first ordering in the remote explorer. Existing authentication and upload tests remain applicable. No customer data is used.
 
 Upload review paths, skipped-item lists, sign-in choices, and session transfer entries also use alphabetical ordering. Transfer entries sort by their visible name, then their detail; they are not ordered by time.
+
+## 0.3.0 validation
+
+- Unit/regression coverage adds authenticated-user mapping, missing/unsafe identity rejection, explicit REST author/committer payloads, and real Git commit attribution overriding inherited author/committer variables.
+- Diagnostics tests cover UTF-8 and secrets split across single-byte chunks, authorization/Basic/JSON/signed-URL filtering, independent cursors, and retention of chronological session entries.
+- Update tests cover semantic numeric/prerelease order, no downgrade, public unauthenticated fixed-host requests, trusted release links, rate limits, offline errors, and unsuitable releases.
+- Desktop smoke covers the visible review identity, default-collapsed active/completed/stopped logs, reopening retained details, stale identity blocking submission, consistent version, and explicitly requested update checks. Failed preparation details remain available. Browser transport covers identity/review/upload, retained details without duplicates after reopening, and the manual update check. Large-selection/LFS review remains covered without imposing a size cap.
+- Run `node scripts/identity-azure-smoke.cjs` with the authorized sandbox environment variables above to create tiny generated REST/native commits and verify remote author, committer, and server-authenticated pusher against the credential owner. It does not print personal identity values. Actual run on 2026-12-04: **passed** for both routes (commits `49df6083`, `5a683c99`).
+
+On 2026-12-04 the 30 automated tests, TypeScript/Vite build, desktop/browser smoke tests, native launcher smoke test, and live desktop Git/Universal Package flows passed. The manual GitHub check reached the public release endpoint successfully. `npm audit` reported zero vulnerabilities. The generated launcher reports file version `0.3.0.0` and product version `0.3.0`. Published-package and CI results are recorded after release validation. Earlier validation records describe their respective releases.

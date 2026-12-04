@@ -2,6 +2,16 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
+## 0.3.0 — 2026-12-04
+
+- Use the authenticated Azure DevOps credential owner's verified name/email as both author and committer for REST and native Git uploads.
+- Show the upload identity after connection and before upload; recheck it before submission and reject identity changes.
+- Add collapsed-by-default verbose details for active, completed, and stopped transfers, retaining sanitized timestamped tool output in session memory.
+- Filter credentials across process chunks without logging file contents or enabling HTTP credential tracing.
+- Add a manual GitHub stable-release check in About; open trusted release links without automatic installation.
+- Derive UI/runtime/launcher versions from the package version and remove the stale sidebar version.
+- Retain the clean portable root, alphabetical browsing lists, and absence of app upload-size/count quotas.
+
 ## 0.2.1 — 2026-12-04
 
 - Pin Git and Git LFS executables and filters to installed absolute paths, so uploaded files named `git.exe` or `git-lfs.exe` cannot be executed as tools.
