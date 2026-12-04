@@ -46,7 +46,7 @@ function runGit(args, {cwd,env=process.env,signal,input,onLine,token='',codes=[0
       signal?.removeEventListener('abort',cancel);
       if(signal?.aborted)reject(new Error('Cancelled. Refresh the destination before retrying.'));
       else if(!codes.includes(code))reject(new Error(redact(error||`Git exited with code ${code}.`).slice(-3000)));
-      else resolve({output:Buffer.concat(output).toString('utf8'),code});
+      else {const data=Buffer.concat(output);resolve({output:data.toString('utf8'),data,code});}
     });
     child.stdin.on('error',()=>{});child.stdin.end(input);
     if(signal?.aborted)cancel();
@@ -56,6 +56,24 @@ async function checkNativeGit(signal) {
   await runGit(['--version'],{signal});
   try { await runGit(['lfs','version'],{signal}); }
   catch { throw new Error('This upload requires Git for Windows with Git LFS. Install these separately, restart the app, and review the upload again.'); }
+}
+
+async function indexPointers(git, paths) {
+  const rows=(await git(['cat-file','--batch-check'],{input:paths.map(p=>':'+p).join('\n')+'\n'})).output.trimEnd().split('\n');
+  const candidates=[];
+  rows.forEach((row,index)=>{const [oid,type,size]=row.split(' ');if(type==='blob'&&Number(size)<=1024)candidates.push({path:paths[index],oid});});
+  const pointers=new Map();if(!candidates.length)return pointers;
+  const data=(await git(['cat-file','--batch'],{input:candidates.map(c=>c.oid).join('\n')+'\n'})).data;
+  let at=0;
+  for(const candidate of candidates){
+    const end=data.indexOf(10,at);if(end<0)throw new Error('Git returned an incomplete staged-object response.');
+    const size=Number(data.subarray(at,end).toString('utf8').split(' ')[2]);
+    if(!Number.isFinite(size))throw new Error('Git returned an invalid staged object.');
+    const content=data.subarray(end+1,end+1+size).toString('utf8');at=end+1+size+1;
+    const pointer=content.match(/^version https:\/\/git-lfs.github.com\/spec\/v1\r?\noid sha256:([a-f0-9]{64})\r?\nsize \d+\r?\n/);
+    if(pointer)pointers.set(candidate.path,pointer[1]);
+  }
+  return pointers;
 }
 
 async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=true}) {
@@ -81,9 +99,9 @@ async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=
       for(const name of attributes) safeGitPath(name);
       if(attributes.length)await git(['checkout-index','--force','--stdin','-z'],{input:attributes.join('\0')+'\0'});
     }
-    let done=0;
+    let done=0,next=0,stagingFailure;
     const staged=[];
-    for(const file of plan.files){
+    async function copyOne(file){
       if(signal?.aborted)throw new Error('Cancelled.');
       const target=safeGitPath(file.destination),real=await fs.realpath(file.full),stat=await fs.lstat(file.full);
       if(!inside(plan.source,real)||!stat.isFile()||stat.isSymbolicLink()||stat.size!==file.size||stat.mtimeMs!==file.mtimeMs)throw new Error('A selected local file changed. Prepare the upload again.');
@@ -95,18 +113,21 @@ async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=
       staged.push(target);done+=file.size;
       progress({phase:'preparing',bytes:done,total:plan.bytes,message:'Staging '+file.relative});
     }
+    async function copyWorker(){
+      while(!stagingFailure){const index=next++;if(index>=plan.files.length)return;try{await copyOne(plan.files[index]);}catch(error){stagingFailure=error;}}
+    }
+    await Promise.all(Array.from({length:Math.min(8,plan.files.length)},()=>copyWorker()));
+    if(stagingFailure)throw stagingFailure;
     const large=useLfs ? plan.files.filter(file=>file.size>=LFS_THRESHOLD) : [];
     for(const file of large)await git(['lfs','track','--filename','--',safeGitPath(file.destination)]);
     if(large.length&&!staged.includes('.gitattributes'))staged.push('.gitattributes');
     // Explicit selections are included even when repository ignore rules would normally exclude them.
     const pathspec=path.join(temporary,'paths');await fs.writeFile(pathspec,staged.join('\0')+'\0');
     await git(['add','--force','--pathspec-from-file='+pathspec,'--pathspec-file-nul']);
+    const pointers=await indexPointers(git,staged);
     for(const file of large){
       const target=safeGitPath(file.destination);
-      const size=Number((await git(['cat-file','-s',':'+target])).output.trim());
-      if(size>1024)throw new Error('Existing repository attributes override Git LFS for '+target+'. No commit was pushed. Review those attributes or use Artifacts.');
-      const pointer=(await git(['show',':'+target])).output;
-      if(!pointer.startsWith('version https://git-lfs.github.com/spec/v1\n'))throw new Error('Git LFS did not create the expected large-file pointer. No commit was pushed.');
+      if(!pointers.has(target))throw new Error('Existing repository attributes override Git LFS for '+target+'. No commit was pushed. Choose repository rules only, review those attributes, or use Artifacts.');
     }
     if(plan.head!==ZERO){
       const diff=await git(['diff','--cached','--quiet','--exit-code'],{codes:[0,1]});
@@ -118,7 +139,8 @@ async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=
     const remoteHead=(await git(['ls-remote','origin','refs/heads/'+plan.branch])).output.trim().split(/\s/)[0]||ZERO;
     if(remoteHead!==plan.head)throw new Error('The destination branch changed. Refresh and prepare again.');
     progress({phase:'uploading',bytes:0,total:plan.bytes,message:'Uploading Git LFS objects and the reviewed commit…'});
-    await git(['lfs','push','origin','HEAD']);
+    // Upload only LFS objects in this selection. Do not scan or download unrelated history in a partial clone.
+    if(pointers.size)await git(['lfs','push','origin','--object-id','--stdin'],{input:[...new Set(pointers.values())].sort().join('\n')+'\n'});
     // The commit is a descendant of the reviewed head; the lease enforces exact concurrency, never a history rewrite.
     await git(['push','--porcelain','--force-with-lease=refs/heads/'+plan.branch+':'+(plan.head===ZERO?'':plan.head),'origin','HEAD:refs/heads/'+plan.branch]);
     const confirmed=(await git(['ls-remote','origin','refs/heads/'+plan.branch])).output.trim().split(/\s/)[0];
@@ -128,4 +150,4 @@ async function nativeGitUpload(plan,{token,bearer,signal,progress=()=>{},useLfs=
     if(path.dirname(temporary)===os.tmpdir()&&path.basename(temporary).startsWith('devops-explorer-git-'))await fs.rm(temporary,{recursive:true,force:true,maxRetries:10,retryDelay:200}).catch(()=>{});
   }
 }
-module.exports={LFS_THRESHOLD,safeGitPath,gitEnvironment,runGit,checkNativeGit,nativeGitUpload};
+module.exports={LFS_THRESHOLD,safeGitPath,gitEnvironment,runGit,checkNativeGit,nativeGitUpload,indexPointers};

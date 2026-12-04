@@ -12,6 +12,8 @@ Choose one of these sign-in methods:
 
 The **Tenant (optional)** field overrides detection with a tenant GUID or domain. An Azure subscription is not required merely to access Azure DevOps. Account membership, guest invitations, Conditional Access, device compliance, MFA, and organization restrictions remain enforced by Microsoft. The application cannot bypass them.
 
+In 0.2.0, if the default cached account cannot supply the tenant token, the app tries cached Azure CLI profiles belonging to that tenant without changing the default profile. It does not silently try unrelated tenants. Explicit Microsoft sign-in is still required if those cached identities need MFA or lack access.
+
 If the organization rejects a valid token, choose account switching rather than repeatedly reconnecting the same cached identity. The error now distinguishes organization/account access from a generic expired-token message. Tenant discovery is a best-effort service challenge; if unavailable, specify the tenant explicitly or use a PAT.
 
 ## Personal Access Tokens

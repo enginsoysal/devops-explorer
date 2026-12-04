@@ -1,5 +1,15 @@
 # Testing
 
+## 0.2.0 validation
+
+On 2026-12-04, 22 automated tests passed. They include alphabetical sorting across API pages, natural numeric/case-insensitive ordering, native Git credential/path boundaries, batched LFS pointer parsing, and real Git lookup of filenames containing spaces and brackets. The TypeScript/Vite build and dependency audit passed (0 reported vulnerabilities).
+
+The desktop UI accepted a 51 MiB selection instead of rejecting it. The review test verified both choices: explicit Git LFS configuration consent, or repository rules only without a replacement size gate. Normal upload review and local browser UI tests also passed.
+
+The opt-in native integration test uploaded 1,002 generated files, including a 51 MiB binary, to the authorized private sandbox. It verified the remote LFS pointer against the original SHA-256, downloaded the actual content using Azure's `resolveLfs` endpoint, and confirmed the exact original size/hash. A stale reviewed branch head was rejected. No customer application files were used or executed.
+
+Run this authorized write test with `DEX_TEST_ORG` and `DEX_TEST_PROJECT` set as described below, then `npm run test:git:azure`. It leaves generated remote fixtures for inspection. It does not impose an application file-size/count maximum. The native implementation uploads only selected LFS object IDs and stages files with bounded I/O concurrency; this is scheduling, not a file-count cap.
+
 ## 0.1.1 validation
 
 - 14 automated tests passed, including credential-free tenant discovery, explicit tenant token selection, account-switch command construction, and safe sign-in errors.
