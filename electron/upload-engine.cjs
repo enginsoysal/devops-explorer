@@ -13,10 +13,10 @@ function safeGitPath(value){
 }
 function oid(value){if(!/^[a-f0-9]{40}$/.test(value))throw Error('Azure returned an invalid Git object identifier.');return value;}
 function authHeader(token,bearer){return bearer?'Bearer '+token:'Basic '+Buffer.from(':'+token).toString('base64');}
-async function http(transport,url,options){
+async function http(transport,url,options,context='Azure transfer'){
  let response;try{response=await transport(url,{redirect:'error',...options});}
  catch(e){if(options.signal?.aborted)throw Error('Cancelled. Refresh the destination before retrying.');throw Error('The transfer connection failed. Refresh the destination before retrying.');}
- if(!response.ok)throw Error(`Azure transfer returned HTTP ${response.status}. Check access, branch policies, storage and service status; refresh before retrying.`);
+ if(!response.ok)throw Error(response.status===413?`${context} returned HTTP 413: the server or an intermediary rejected the request size. This is not a DevOps Explorer upload limit. Refresh the destination before retrying.`:`${context} returned HTTP ${response.status}. Check access, branch policies, storage and service status; refresh before retrying.`);
  return response;
 }
 function lfsAction(action,remote,authorization){
@@ -27,15 +27,19 @@ function lfsAction(action,remote,authorization){
  if(url.protocol!=='https:'||url.password||(url.username&&(!sameOrg||decodeURIComponent(url.username).toLowerCase()!==org.toLowerCase()))||(url.port&&url.port!=='443')||(!sameOrg&&!storage))throw Error('Azure returned an untrusted LFS transfer host: '+url.hostname+'. No credentials were sent.');
  // Azure includes a decorative organization username in some action URLs.
  url.username='';
- const headers={};
+ const headers={};let chunked=false;
  for(const [key,value] of Object.entries(action.header||{})){
-  if(/^(content-length|transfer-encoding)$/i.test(key))continue;
+  if(/^transfer-encoding$/i.test(key)){
+   if(!/^chunked$/i.test(String(value).trim()))throw Error('Azure requested an unsupported LFS transfer encoding.');
+   chunked=true;continue;
+  }
+  if(/^content-length$/i.test(key))continue;
   if(/^(host|cookie|proxy-authorization|connection)$/i.test(key)||/[\r\n]/.test(String(value)))throw Error('Azure returned an unsafe LFS action header.');
   if(!sameOrg&&[authorization,authorization.split(' ')[1],authorization.startsWith('Basic ')?Buffer.from(authorization.slice(6),'base64').toString().slice(1):''].filter(Boolean).some(secret=>String(value).includes(secret)))throw Error('Azure credentials cannot be forwarded to another host.');
   headers[key]=String(value);
  }
  if(sameOrg&&!Object.keys(headers).some(key=>key.toLowerCase()==='authorization'))headers.Authorization=authorization;
- return {url,headers};
+ return {url,headers,chunked};
 }
 async function uploadLfs(objects,{remote,authorization,transport,signal,progress,branch}){
  const unique=[...new Map(objects.map(o=>[o.sha256,o])).values()];
@@ -51,11 +55,14 @@ async function uploadLfs(objects,{remote,authorization,transport,signal,progress
    if(item.error)throw Error('Azure rejected an LFS object: '+String(item.error.code||'unknown')+'. Check repository storage and permissions.');
    if(!item.actions?.upload){progress({phase:'preparing',bytes:0,total:0,message:'Large file already available in Azure storage.',detail:'LFS object already present: '+item.oid});continue;}
    const action=lfsAction(item.actions.upload,remote,authorization);let done=0,last=0;const checksum=createHash('sha256');
+   progress({phase:'uploading',bytes:0,total:source.size,message:'Starting large file upload…',detail:`LFS ${source.name}: ${source.size} bytes; HTTP framing: ${action.chunked?'chunked (requested by server)':'Content-Length'}.`});
    const body=Readable.from((async function*(){for await(const chunk of createReadStream(source.file)){
     signal?.throwIfAborted();checksum.update(chunk);done+=chunk.length;
     if(Date.now()-last>700||done===source.size){last=Date.now();progress({phase:'uploading',bytes:done,total:source.size,message:'Uploading large file '+source.name+'…',detail:`LFS ${source.name}: ${done} / ${source.size} bytes sent.`});}yield chunk;
    }})());
-   try{const result=await http(transport,action.url,{method:'PUT',signal,headers:{...action.headers,'Content-Type':'application/octet-stream','Content-Length':String(source.size)},body,duplex:'half'});await result.arrayBuffer();}finally{body.destroy();}
+   // A streamed body without Content-Length makes the HTTP client generate chunked framing.
+   const headers={...action.headers,'Content-Type':'application/octet-stream',...(!action.chunked?{'Content-Length':String(source.size)}:{})};
+   try{const result=await http(transport,action.url,{method:'PUT',signal,headers,body,duplex:'half'},'LFS object upload ('+source.name+')');await result.arrayBuffer();}finally{body.destroy();}
    if(done!==source.size||checksum.digest('hex')!==source.sha256)throw Error('Staged LFS content changed. No commit was sent.');
    if(item.actions.verify){
     const verify=lfsAction(item.actions.verify,remote,authorization);

@@ -30,7 +30,7 @@ test('LFS rules respect nested precedence, globstar, C quoting and literal brack
 });
 test('LFS actions refuse hostile hosts, insecure transport and cross-host credential forwarding',()=>{
  const remote='https://dev.azure.com/example/project/_git/repo',authorization='Bearer synthetic';
- const decorated=lfsAction({href:'https://example@dev.azure.com/Example/project/_git/repo/info/lfs/upload',header:{'Transfer-Encoding':'chunked'}},remote,authorization);assert.equal(decorated.url.username,'');assert.equal(decorated.headers['Transfer-Encoding'],undefined);
+ const decorated=lfsAction({href:'https://example@dev.azure.com/Example/project/_git/repo/info/lfs/upload',header:{'Transfer-Encoding':'chunked'}},remote,authorization);assert.equal(decorated.url.username,'');assert.equal(decorated.headers['Transfer-Encoding'],undefined);assert.equal(decorated.chunked,true);
  const allowed=lfsAction({href:remote+'/info/lfs/upload'},remote,authorization);assert.equal(allowed.headers.Authorization,authorization);
  const storage=lfsAction({href:'https://test.blob.core.windows.net/container/file?sig=private'},remote,authorization);assert.equal(storage.headers.Authorization,undefined);
  for(const href of ['http://dev.azure.com/example/x','https://evil.invalid/file','https://dev.azure.com/other/file','https://user:pass@dev.azure.com/example/file'])assert.throws(()=>lfsAction({href},remote,authorization));
@@ -75,4 +75,23 @@ test('Git server packets stream across arbitrary byte boundaries',async()=>{
  for await(const part of packetStream((async function*(){for(const byte of input)yield Buffer.from([byte]);})()))output.push(part);
  assert.deepEqual(output,[Buffer.from('é packet\n'),null]);
  await assert.rejects(async()=>{for await(const _ of packetStream((async function*(){yield Buffer.from('0008ab');})())){}},/Incomplete/);
+});
+
+test('LFS honors server-selected HTTP framing on the wire and reports 413 with upload context',async t=>{
+ const http=require('node:http'),{uploadLfs}=require('../electron/upload-engine.cjs');
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),'dex-lfs-framing-'));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const payload=crypto.randomBytes(1024*1024),file=path.join(root,'payload.bin');await fs.writeFile(file,payload);const sha256=crypto.createHash('sha256').update(payload).digest('hex');
+ const received=[];let rejected=false;
+ const server=http.createServer(async(req,res)=>{const chunks=[];for await(const chunk of req)chunks.push(chunk);received.push({headers:req.headers,body:Buffer.concat(chunks)});res.writeHead(rejected?413:200);res.end();});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));t.after(()=>new Promise(resolve=>{server.closeAllConnections();server.close(resolve);}));
+ const remote='https://dev.azure.com/example/project/_git/repo';let chunked=true;
+ const transport=async(url,options)=>{
+  if(String(url).endsWith('/batch'))return new Response(JSON.stringify({objects:[{oid:sha256,size:payload.length,actions:{upload:{href:remote+'/info/lfs/upload',header:chunked?{'Transfer-Encoding':'chunked'}:{}}}}]}));
+  return fetch('http://127.0.0.1:'+server.address().port+'/upload',options);
+ };
+ const options={remote,authorization:'Bearer synthetic',transport,progress:()=>{},branch:'refs/heads/main'};
+ const objects=[{sha256,size:payload.length,file,name:'payload.bin'}];
+ await uploadLfs(objects,options);assert.equal(received[0].headers['transfer-encoding'],'chunked');assert.equal(received[0].headers['content-length'],undefined);assert.deepEqual(received[0].body,payload);
+ chunked=false;await uploadLfs(objects,options);assert.equal(received[1].headers['content-length'],String(payload.length));assert.equal(received[1].headers['transfer-encoding'],undefined);assert.deepEqual(received[1].body,payload);
+ rejected=true;await assert.rejects(()=>uploadLfs(objects,options),/LFS object upload \(payload.bin\) returned HTTP 413/);assert.equal(received.length,3,'No automatic retry after rejection.');
 });

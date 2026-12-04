@@ -154,3 +154,12 @@ Local 0.4.0 validation on 2026-12-04: 32 automated tests, TypeScript/Vite build,
 - ZIP size: **158,787,780 bytes**. SHA-256: `d14fe78c8368d8d8fe94161d01e2e5a21c58ac84c077ab673387f42d6a3de4b7`.
 
 Only synthetic fixtures in the authorized private sandbox were used. No customer files were uploaded. Windows executables remain unsigned.
+
+## 0.4.1 validation
+
+- A real local HTTP server verifies actual chunked wire framing (no Content-Length) when requested by the LFS action, fixed-length framing otherwise, and exact binary bodies for both. HTTP 413 includes LFS object/stage context and is not retried automatically.
+- Desktop smoke holds an upload pending, opens/closes About, then confirms the same transfer succeeds. Existing clipboard, Auto-scroll, identity, failure-path and browser checks remain.
+- The synthetic 1,002-file/51 MiB LFS sandbox round-trip passed with corrected framing, including original/download SHA-256 and stale-head rejection.
+- Multi-gigabyte regression uses an explicitly sized generated fixture via `scripts/large-lfs-azure-smoke.cjs`, with `DEX_TEST_ORG`, `DEX_TEST_PROJECT` and `DEX_LARGE_LFS_BYTES`. It uses only an authorized sandbox and checks upload acceptance plus independent downloaded byte count/hash. Original reported case size: 4,255,130,995 bytes; no customer file is read. This leaves an unreferenced synthetic LFS object for inspection and removes the local fixture after testing.
+
+Results for the multi-gigabyte run and published package are recorded after completion. API/software reference: [official Git LFS basic upload framing](https://github.com/git-lfs/git-lfs/blob/main/tq/basic_upload.go).

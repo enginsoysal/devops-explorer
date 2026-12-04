@@ -2,6 +2,13 @@
 
 All notable changes are documented here in English. Versions follow Semantic Versioning.
 
+## 0.4.1 — 2026-12-04
+
+- Honor server-requested chunked framing for LFS PUT uploads instead of replacing it with Content-Length.
+- Log selected LFS framing and identify the failed object upload in HTTP 413 diagnostics, without exposing credentials or adding a size cap.
+- Test real HTTP wire framing for both chunked and fixed-length bodies and confirm rejected requests are not retried automatically.
+- Verify opening/closing About during an active upload does not interrupt it.
+
 ## 0.4.0 — 2026-12-04
 
 - Add Copy logs for the complete currently retained sanitized transfer log in desktop and local browser modes.

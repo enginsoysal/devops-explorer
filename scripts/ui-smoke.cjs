@@ -26,7 +26,7 @@ const { startWebServer } = require('../electron/web-server.cjs');
         else if (url.pathname.endsWith('/projects')) data={value:[{id:'p',name:'Example project'}]};
         else if (url.pathname.endsWith('/repositories')) data={value:[{id:'r',name:'Example repository',defaultBranch:'refs/heads/main'}]};
         else if (url.pathname.endsWith('/refs')) data={value:[]};
-        else if (url.pathname.endsWith('/pushes')) { await new Promise(resolve=>setTimeout(resolve,1500)); global.__lastPush=JSON.parse(options.body); data={pushId:1,commits:[{commitId:'abcdef123456'}]}; }
+        else if (url.pathname.endsWith('/pushes')) { await new Promise(resolve=>{global.__finishPush=resolve;}); global.__lastPush=JSON.parse(options.body); data={pushId:1,commits:[{commitId:'abcdef123456'}]}; }
         else throw new Error('Unexpected mocked route: '+url.pathname);
         return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
       };
@@ -63,10 +63,16 @@ const { startWebServer } = require('../electron/web-server.cjs');
     await page.locator('.review-identity').getByText('Example Uploader',{exact:true}).waitFor();
     await page.locator('.review-identity').getByText('uploader@example.invalid',{exact:true}).waitFor();
     await page.getByRole('button',{name:'Upload 1 files',exact:true}).click();
+    await page.locator('.active-transfer .progress-text').getByText('Sending one atomic commit to Azure DevOps…',{exact:true}).waitFor();
+    await page.getByRole('button',{name:'About',exact:true}).click();
+    await page.getByRole('dialog',{name:'DevOps Explorer',exact:true}).waitFor();
+    assert.equal(await app.evaluate(()=>Boolean(global.__finishPush)),true);
+    await page.getByRole('button',{name:'Got it',exact:true}).click();
     const activeDetails=page.locator('.active-transfer details');
     await activeDetails.waitFor();assert.equal(await activeDetails.evaluate(el=>el.open),false);
     await activeDetails.locator('summary').click();
     await activeDetails.getByLabel('Transfer diagnostic log').getByText('Uploading as Example Uploader',{exact:false}).waitFor();
+    await app.evaluate(()=>global.__finishPush());
     await page.getByText('Commit abcdef12',{exact:true}).waitFor();
     const completedDetails=page.locator('.history-item details').first();
     assert.equal(await completedDetails.evaluate(el=>el.open),false);
