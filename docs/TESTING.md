@@ -143,3 +143,14 @@ Run the authorized synthetic sandbox checks with DEX_TEST_ORG / DEX_TEST_PROJECT
 Published-package and CI results are recorded after release verification. Older sections describe their respective releases.
 
 Local 0.4.0 validation on 2026-12-04: 32 automated tests, TypeScript/Vite build, desktop/browser copy/scroll flows, live desktop Git/Artifacts publishing, and the 1,002-file/51 MiB LFS hash round-trip passed. npm audit reported zero vulnerabilities. The latest status parser also streams server packets and sanitizes complete UTF-8 diagnostic lines across packet boundaries.
+
+### Published 0.4.0 verification
+
+- [Tagged Windows workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47328088415): **passed**, including 32 tests, build, desktop/browser smoke, audit, packaged application and root launcher checks.
+- [Release v0.4.0](https://github.com/enginsoysal/devops-explorer/releases/tag/v0.4.0): public ZIP/checksums from commit `0c391b5`, published 2026-12-04.
+- The published ZIP was downloaded again, checksum-verified and extracted into a fresh folder. Its root launcher and packaged desktop/browser smoke tests passed, including full-log copying and following appended lines with Auto-scroll enabled/disabled.
+- Verified no `git.exe` or `git-lfs.exe` is bundled. Launcher metadata is file version **0.4.0.0**, product version **0.4.0**. Runtime/docs layout remains grouped under subfolders.
+- Live desktop Git/Artifacts flows passed. Built-in LFS upload with PATH empty passed for 1,002 files and a 51 MiB payload, including pointer/download hashes and stale-head rejection. A 41 MiB ordinary blob initialized an empty sandbox repository and passed binary hash/no-change checks. Latest identity round-trip engine commit: `df903beb`.
+- ZIP size: **158,787,780 bytes**. SHA-256: `d14fe78c8368d8d8fe94161d01e2e5a21c58ac84c077ab673387f42d6a3de4b7`.
+
+Only synthetic fixtures in the authorized private sandbox were used. No customer files were uploaded. Windows executables remain unsigned.
