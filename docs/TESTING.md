@@ -116,3 +116,14 @@ Upload review paths, skipped-item lists, sign-in choices, and session transfer e
 - Run `node scripts/identity-azure-smoke.cjs` with the authorized sandbox environment variables above to create tiny generated REST/native commits and verify remote author, committer, and server-authenticated pusher against the credential owner. It does not print personal identity values. Actual run on 2026-12-04: **passed** for both routes (commits `49df6083`, `5a683c99`).
 
 On 2026-12-04 the 30 automated tests, TypeScript/Vite build, desktop/browser smoke tests, native launcher smoke test, and live desktop Git/Universal Package flows passed. The manual GitHub check reached the public release endpoint successfully. `npm audit` reported zero vulnerabilities. The generated launcher reports file version `0.3.0.0` and product version `0.3.0`. Published-package and CI results are recorded after release validation. Earlier validation records describe their respective releases.
+
+### Published 0.3.0 verification
+
+- [Tagged Windows checks/build/release workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47324077357): **passed**, including packaged application and native launcher smoke tests.
+- [Release v0.3.0](https://github.com/enginsoysal/devops-explorer/releases/tag/v0.3.0): public Windows ZIP and checksums, published 2026-12-04 from commit `5321129`.
+- The published ZIP was downloaded again and its SHA-256 verified. The extracted root launcher and packaged desktop UI passed the identity, verbose-details, update-check, large-review, and failure-path smoke tests. The browser UI/loopback transport test also passed.
+- Published launcher metadata: file version **0.3.0.0**, product version **0.3.0**. Root files remain only `DevOps Explorer.exe` and `Open in browser.cmd`.
+- An actual public GitHub update check from installed version 0.2.1 correctly reported 0.3.0 available and returned the trusted release URL.
+- ZIP size: **158,782,630 bytes**. SHA-256: `9e3849cfdb18b74a4e2f6844d39151951dda8c19cafacc2bf656c8f90d064141`.
+
+Windows executables remain unsigned. Synthetic fixtures only were used; no customer packages were uploaded.
