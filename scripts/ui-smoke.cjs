@@ -26,7 +26,7 @@ const { startWebServer } = require('../electron/web-server.cjs');
         else if (url.pathname.endsWith('/projects')) data={value:[{id:'p',name:'Example project'}]};
         else if (url.pathname.endsWith('/repositories')) data={value:[{id:'r',name:'Example repository',defaultBranch:'refs/heads/main'}]};
         else if (url.pathname.endsWith('/refs')) data={value:[]};
-        else if (url.pathname.endsWith('/pushes')) { await new Promise(resolve=>{global.__finishPush=resolve;}); global.__lastPush=JSON.parse(options.body); data={pushId:1,commits:[{commitId:'abcdef123456'}]}; }
+        else if (url.pathname.endsWith('/pushes')) { await new Promise((resolve,reject)=>{global.__finishPush=resolve;options.signal?.addEventListener('abort',()=>{global.__pushAborted=true;reject(new Error('Synthetic upload aborted.'));},{once:true});}); global.__lastPush=JSON.parse(options.body); data={pushId:1,commits:[{commitId:'abcdef123456'}]}; }
         else throw new Error('Unexpected mocked route: '+url.pathname);
         return new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
       };
@@ -67,6 +67,8 @@ const { startWebServer } = require('../electron/web-server.cjs');
     await page.getByRole('button',{name:'About',exact:true}).click();
     await page.getByRole('dialog',{name:'DevOps Explorer',exact:true}).waitFor();
     assert.equal(await app.evaluate(()=>Boolean(global.__finishPush)),true);
+    assert.equal(await app.evaluate(()=>Boolean(global.__pushAborted)),false);
+    assert.equal(await app.evaluate(()=>global.__updateChecks),1,'Opening About does not start an update request.');
     await page.getByRole('button',{name:'Got it',exact:true}).click();
     const activeDetails=page.locator('.active-transfer details');
     await activeDetails.waitFor();assert.equal(await activeDetails.evaluate(el=>el.open),false);
@@ -84,6 +86,7 @@ const { startWebServer } = require('../electron/web-server.cjs');
     assert.equal(await app.evaluate(({clipboard})=>clipboard.readText()),diagnosticText);
     assert.equal(await completedDetails.getByLabel('Auto-scroll',{exact:true}).isChecked(),true);
     assert.ok(!diagnosticText.includes('synthetic-test-token'));assert.ok(!diagnosticText.includes(Buffer.from(':synthetic-test-token').toString('base64')));
+    assert.equal(await app.evaluate(()=>Boolean(global.__pushAborted)),false);
     const push = await app.evaluate(() => global.__lastPush);
     assert.deepEqual(push.commits[0].author,{name:'Example Uploader',email:'uploader@example.invalid'});assert.deepEqual(push.commits[0].committer,push.commits[0].author);
     assert.equal(push.commits[0].changes[0].item.path,'/ExampleApp/package.bin');

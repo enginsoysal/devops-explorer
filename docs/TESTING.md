@@ -163,3 +163,14 @@ Only synthetic fixtures in the authorized private sandbox were used. No customer
 - Multi-gigabyte regression uses an explicitly sized generated fixture via `scripts/large-lfs-azure-smoke.cjs`, with `DEX_TEST_ORG`, `DEX_TEST_PROJECT` and `DEX_LARGE_LFS_BYTES`. It uses only an authorized sandbox and checks upload acceptance plus independent downloaded byte count/hash. Original reported case size: 4,255,130,995 bytes; no customer file is read. This leaves an unreferenced synthetic LFS object for inspection and removes the local fixture after testing.
 
 Results for the multi-gigabyte run and published package are recorded after completion. API/software reference: [official Git LFS basic upload framing](https://github.com/git-lfs/git-lfs/blob/main/tq/basic_upload.go).
+
+### Published 0.4.1 and multi-gigabyte verification
+
+- [Tagged Windows workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47341031720): **passed**, including 33 tests, build, UI checks, audit, packaged application and launcher smoke tests.
+- [Release v0.4.1](https://github.com/enginsoysal/devops-explorer/releases/tag/v0.4.1), source commit `bc45144`: public Windows ZIP and checksums, published 2026-12-04.
+- The published ZIP was downloaded again, checksum-verified, extracted into a fresh folder, and passed native launcher plus desktop/browser smoke tests. The About test also uses an abort-aware pending request and verifies no cancellation or automatic update request occurs while opening/closing About.
+- A generated **4,255,130,995-byte** LFS object, matching the reported failing file's size, was uploaded to the authorized private sandbox using the server-requested chunked framing. **Azure accepted the complete PUT**. A fresh complete download matched the exact byte count and original SHA-256. No installed Git/Git LFS tool or customer file was used; the local multi-gigabyte fixture was removed after testing.
+- This confirms corrected framing at the reported size in the sandbox. It does not assert that every Azure organization or intermediary must accept the same size, or that the original organization's HTTP 413 was independently reproduced. Actual service policies remain enforced; no app upload cap or automatic retry was introduced.
+- ZIP size: **158,789,072 bytes**. SHA-256: `70cfe5339c5e25a93a267f4ceb9f6774c7e3291327d71b58880888bb628fc1ff`.
+
+Windows executables remain unsigned. Synthetic remote LFS fixtures may remain unreferenced for service retention/inspection; no production branch was changed by the multi-gigabyte object-only test.
