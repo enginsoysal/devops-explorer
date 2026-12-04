@@ -2,7 +2,7 @@
 
 ## Launch
 
-Extract the complete Windows ZIP into a folder you can write to. Do not copy only the executable: the adjacent Electron runtime files are required.
+Extract the complete Windows ZIP into a new folder you can write to. Keep the `app/`, `docs/`, and `tools/` subfolders beside the root executable. Do not overlay the new layout onto the old 0.1.0 folder, because that would leave the old loose runtime files in place.
 
 - **Desktop:** open `DevOps Explorer.exe`.
 - **Browser:** open `tools/Open in browser.cmd`. This launches the local backend and opens your default browser. Click **Stop app** when finished; closing the tab alone does not stop the backend.

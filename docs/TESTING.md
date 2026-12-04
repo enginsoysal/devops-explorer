@@ -10,6 +10,8 @@
 
 To test the clean native launcher locally after packaging, run `node scripts/launcher-smoke.cjs`. To test the packaged runtime, set `DEX_PACKAGED_EXE` to `release/portable-0.1.1/app/DevOps Explorer.exe` and run `npm run test:ui`.
 
+The [0.1.1 Windows release workflow](https://github.com/enginsoysal/devops-explorer/actions/runs/47310121117) passed, including packaged runtime and native launcher tests. The published ZIP was downloaded again; its SHA-256 matched the published checksum and its native launcher passed the clean-root/startup smoke test. SHA-256: `87129ab1e70b1376fc62519a8ce3ec0ecc056aa44eef35822e96ccf8f7f1f5fb`.
+
 ## Automated checks
 
 ```powershell
