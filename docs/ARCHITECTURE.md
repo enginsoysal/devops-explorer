@@ -24,7 +24,7 @@ A native dialog authorizes the root folder. Browsing is confined to its resolved
 3. Resolve add versus replace operations; reject case collisions and file/folder conflicts.
 4. Create an in-memory upload plan with a random ID.
 5. Require explicit permission for replacements.
-6. Recheck local files, Base64-encode their contents, and submit one Azure DevOps Pushes request with the original branch head as `oldObjectId`.
+6. Recheck local files before and after reading, Base64-encode their contents, and submit one Azure DevOps Pushes request with the original branch head as `oldObjectId`.
 7. Record the server-confirmed result. There is no automatic retry after uncertain network failure.
 
 REST requests use Azure DevOps API version 7.1, official service hosts, HTTPS, and disabled redirects. No local Git installation or cloning is required.

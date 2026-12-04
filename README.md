@@ -84,6 +84,8 @@ npm run package
 
 The ZIP is generated in `release/`. Dependencies are pinned in `package.json` and `package-lock.json`. `npm ci` downloads the Electron runtime from the official release distribution. Packaging tools are development dependencies; the shipped main process has no third-party Node dependencies.
 
+The portable download includes Electron's Chromium/Node runtime, so it is substantially larger than the uploader's own code. It does not install additional services or bundled offers. The original icon can be regenerated with `npm run icon` using Node built-ins.
+
 `npm run dev` starts the interface-only Vite preview. It does **not** enable transfers. Use `npm run build` followed by `npm start` or `npm run web` for the working application.
 
 ## Documentation

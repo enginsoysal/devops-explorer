@@ -54,7 +54,10 @@ async function readUnchanged(file, root) {
   if (!inside(root, real)) throw new Error('A selected path now points outside the chosen folder.');
   const stat = await fs.lstat(file.full);
   if (!stat.isFile() || stat.isSymbolicLink() || stat.size !== file.size || stat.mtimeMs !== file.mtimeMs) throw new Error('A local file changed after preparation. Prepare the upload again.');
-  return fs.readFile(file.full);
+  const content = await fs.readFile(file.full);
+  const after = await fs.stat(file.full);
+  if (content.length !== file.size || after.size !== file.size || after.mtimeMs !== file.mtimeMs) throw new Error('A local file changed while reading. Prepare the upload again.');
+  return content;
 }
 
 class AzureClient {

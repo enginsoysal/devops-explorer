@@ -11,7 +11,7 @@
 
 ## Automated Windows build
 
-The Windows workflow builds and tests the project on pushes and pull requests. A `v*` tag also builds a portable ZIP and publishes it as a GitHub Release, with `SHA256SUMS.txt`. Release notes are read from `docs/RELEASE-NOTES.md` in that tag. Actions are pinned to commit SHAs.
+The Windows workflow builds and tests the project on pushes and pull requests. A `v*` tag also builds a portable ZIP, smoke-tests the packaged executable, and publishes it as a GitHub Release, with `SHA256SUMS.txt`. Release notes are read from `docs/RELEASE-NOTES.md` in that tag. Actions are pinned to commit SHAs.
 
 ```powershell
 git tag v0.1.0

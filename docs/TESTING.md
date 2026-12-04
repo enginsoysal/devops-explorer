@@ -34,6 +34,16 @@ The script obtains credentials internally and does not print tokens. It tests:
 
 It leaves synthetic remote fixtures for inspection. It removes its local temporary files. Customer application folders are never used.
 
+For the complete application against the same authorized sandbox, run `npm run test:azure:ui` with the same environment variables after the preceding test has created the test feed. This drives the real UI, main-process upload plan, package staging, and CLI publish. It is also a write test and uses only generated fixtures.
+
+To repeat the desktop UI test against a packaged executable rather than the development runtime:
+
+```powershell
+$env:DEX_PACKAGED_EXE = (Resolve-Path 'release/win-unpacked/DevOps Explorer.exe').Path
+npm run test:ui
+Remove-Item Env:DEX_PACKAGED_EXE
+```
+
 ## Release validation record
 
 Results on Windows x64, 2026-12-04:
@@ -47,4 +57,4 @@ Results on Windows x64, 2026-12-04:
 - Live Azure Artifacts integration: **passed**, including publish, listing, download, and binary read-back.
 - Full desktop UI against the authorized live sandbox: **passed** for both Git upload and Universal Package staging/publishing.
 
-The live tests used generated fixtures only. No customer application package was uploaded. Packaged release and GitHub workflow results are recorded below after verification; unsigned publisher identity and independent security review remain outside this release.
+The live tests used generated fixtures only. No customer application package was uploaded. The local packaged executable smoke test and initial GitHub Windows checks also passed. The tag workflow repeats the packaged smoke test before publishing. Unsigned publisher identity and independent security review remain outside this release.

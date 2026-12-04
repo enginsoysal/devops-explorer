@@ -44,6 +44,12 @@ jobs:
           $version = (Get-Content package.json | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and package version differ.' }
       - run: npm run package
+      - name: Smoke test packaged application
+        shell: pwsh
+        run: |
+          $env:DEX_PACKAGED_EXE = (Resolve-Path 'release/win-unpacked/DevOps Explorer.exe').Path
+          npm run test:ui
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged application smoke test failed.' }
       - name: Create checksums
         shell: pwsh
         run: |

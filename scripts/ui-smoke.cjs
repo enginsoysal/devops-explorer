@@ -28,6 +28,11 @@ const { startWebServer } = require('../electron/web-server.cjs');
       };
     }, root);
     const page = await app.firstWindow();
+    await page.getByLabel('Organization',{exact:true}).waitFor();
+    if (process.env.DEX_SCREENSHOT) {
+      await fs.mkdir(path.dirname(process.env.DEX_SCREENSHOT),{recursive:true});
+      await page.screenshot({path:process.env.DEX_SCREENSHOT,fullPage:true});
+    }
     const errors=[]; page.on('pageerror', e => errors.push(e.message));
     await page.getByLabel('Organization',{exact:true}).fill('example-org');
     await page.getByLabel('Sign-in method').selectOption('pat');
