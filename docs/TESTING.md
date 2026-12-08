@@ -184,3 +184,13 @@ Windows executables remain unsigned. Synthetic remote LFS fixtures may remain un
 Local 0.4.2 Azure regression on 2026-12-08: **passed** with 2,880 files totaling 780 MiB, one **394,149,620-byte chunked pack**, 2,920 Git objects, all 2,880 remote blob IDs, three byte-for-byte read-backs, and confirmed commit `fa694694`. The app did not use LFS for that fixture. This validates the reported scale in the authorized sandbox, without claiming to reproduce the original organization/proxy rejection.
 
 After the packaging dependency update, fresh npm ci, all 34 tests, production build, npm audit (zero reported vulnerabilities), and the unpacked executable desktop/browser smoke passed locally. No audit threshold was relaxed. Published-package checks follow after tagging.
+
+### Published 0.4.2 verification
+
+- [Tagged Windows checks/build/release](https://github.com/enginsoysal/devops-explorer/actions/runs/48022698935): **passed**, including 34 automated tests, production build, desktop/browser smoke, unchanged strict audit gate, portable packaging and launcher checks.
+- [Release v0.4.2](https://github.com/enginsoysal/devops-explorer/releases/tag/v0.4.2): public ZIP/checksums, source commit `c8dc1ad`, published 2026-12-08.
+- The published ZIP was downloaded again, checksum-verified and extracted into a fresh folder. Root launcher and packaged desktop/browser smoke tests passed. Launcher metadata: file version **0.4.2.0**, product version **0.4.2**.
+- Live sandbox test: **2,880 files / 780 MiB / 394,149,620-byte chunked pack**, 2,920 Git objects, one confirmed commit `fa694694`, all remote blob IDs and three binary read-backs matched. No LFS migration, automatic retry, external Git tool or customer file was used. This confirms compatibility at the reported scale in the authorized sandbox, not universal acceptance by every organization/proxy.
+- ZIP size: **159,140,600 bytes**. SHA-256: `45f3323cd98107fc06a7d7ecd24f7d7f8fba40bf61c948ab17cdba3d11fbeb5c`.
+
+Windows executables remain unsigned. Local synthetic upload fixtures were removed; synthetic remote fixtures remain in the dedicated test repository. English behavior, troubleshooting and packaging documentation were updated with the change.
