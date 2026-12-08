@@ -4,7 +4,7 @@ DevOps Explorer is MIT-licensed source code, not a guarantee of safety. Inspect 
 
 ## Release status
 
-Version 0.4.1 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
+Version 0.4.2 Windows binaries are **unsigned**. A SHA-256 checksum detects changes relative to the published checksum; it does not authenticate the publisher. Releases are built from the tagged source using GitHub Actions. Verify the release workflow and commit, not only a file name. Code signing and independent security review are not included in this release.
 
 ## What the app does
 
@@ -62,3 +62,7 @@ Verbose transfer logs live in backend memory for this process session and are av
 ## Log copying and scrolling (0.4.0)
 
 Copy logs formats only the already sanitized backend log for the requested session transfer and writes it to the OS clipboard on explicit click. It includes all currently retained entries, not only visible lines. The clipboard can retain private paths/account details after the app closes, and other local software may read it; review before sharing. Auto-scroll changes only the visible position, never logging or redaction.
+
+## Build dependency maintenance (0.4.2)
+
+Packaging uses patched @electron/asar 4.3.4 and its locked glob dependency. The unused Squirrel installer peer dependency chain is excluded through the committed npm peer-resolution configuration. This portable/ZIP application does not ship that installer. Audit checks still run without reducing their severity threshold. These are build dependencies; repository transfers continue to use Node built-ins.

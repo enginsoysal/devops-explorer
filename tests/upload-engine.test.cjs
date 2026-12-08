@@ -95,3 +95,20 @@ test('LFS honors server-selected HTTP framing on the wire and reports 413 with u
  chunked=false;await uploadLfs(objects,options);assert.equal(received[1].headers['content-length'],String(payload.length));assert.equal(received[1].headers['transfer-encoding'],undefined);assert.deepEqual(received[1].body,payload);
  rejected=true;await assert.rejects(()=>uploadLfs(objects,options),/LFS object upload \(payload.bin\) returned HTTP 413/);assert.equal(received.length,3,'No automatic retry after rejection.');
 });
+
+test('large repository packs use chunked wire framing, preserve one commit and never auto-retry 413',async t=>{
+ const http=require('node:http'),{builtInUpload}=require('../electron/upload-engine.cjs');
+ const root=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'dex-pack-http-')));t.after(()=>fs.rm(root,{recursive:true,force:true}));
+ const file=path.join(root,'payload.bin');await fs.writeFile(file,crypto.randomBytes(2*1024*1024));const stat=await fs.stat(file);let head='0'.repeat(40),reject=false,calls=0;
+ const server=http.createServer(async(req,res)=>{
+  calls++;assert.equal(req.headers['content-length'],undefined);assert.equal(req.headers['transfer-encoding'],'chunked');
+  const chunks=[];for await(const chunk of req)chunks.push(chunk);const data=Buffer.concat(chunks);assert.equal(data.subarray(parseInt(data.subarray(0,4).toString(),16)+4,parseInt(data.subarray(0,4).toString(),16)+8).toString(),'PACK');
+  if(reject){res.writeHead(413,{'x-vss-e2eid':'11111111-2222-3333-4444-555555555555',Authorization:'private-header'});res.end('private response body');return;}
+  head=data.subarray(4,parseInt(data.subarray(0,4).toString(),16)).toString().split(' ')[1];res.end(Buffer.concat([packet('unpack ok\n'),packet('ok refs/heads/main\n'),Buffer.from('0000')]));
+ });await new Promise(r=>server.listen(0,'127.0.0.1',r));t.after(()=>new Promise(r=>{server.closeAllConnections();server.close(r);}));
+ const client={head:async()=>head,request:async()=>{throw Error('An empty repo needs no tree download');}};
+ const transport=async(url,options)=>String(url).includes('info/refs')?new Response(Buffer.concat([packet('# service=git-receive-pack\n'),Buffer.from('0000'),packet('0'.repeat(40)+' capabilities^{}\0report-status\n'),Buffer.from('0000')])):fetch('http://127.0.0.1:'+server.address().port+'/git-receive-pack',options);
+ const plan={actor:{id:'demo',name:'Demo',email:'demo@example.invalid'},organization:'example',project:'sandbox',repo:'repo',branch:'main',head:'0'.repeat(40),source:root,files:[{full:file,destination:'/payload.bin',relative:'payload.bin',size:stat.size,mtimeMs:stat.mtimeMs}],bytes:stat.size,message:'Synthetic pack framing test'};
+ const result=await builtInUpload(plan,{client,token:'synthetic',bearer:true,transport});assert.equal(result.commit,head);assert.equal(calls,1);
+ head='0'.repeat(40);reject=true;await assert.rejects(()=>builtInUpload(plan,{client,token:'synthetic',bearer:true,transport}),error=>{assert.match(error.message,/Repository pack upload .*chunked.*HTTP 413/);assert.ok(error.message.includes('x-vss-e2eid=11111111-2222-3333-4444-555555555555'));assert.ok(!error.message.includes('private-header'));assert.ok(!error.message.includes('private response body'));return true;});assert.equal(calls,2);assert.equal(head,'0'.repeat(40));
+});

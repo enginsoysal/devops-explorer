@@ -16,7 +16,14 @@ function authHeader(token,bearer){return bearer?'Bearer '+token:'Basic '+Buffer.
 async function http(transport,url,options,context='Azure transfer'){
  let response;try{response=await transport(url,{redirect:'error',...options});}
  catch(e){if(options.signal?.aborted)throw Error('Cancelled. Refresh the destination before retrying.');throw Error('The transfer connection failed. Refresh the destination before retrying.');}
- if(!response.ok)throw Error(response.status===413?`${context} returned HTTP 413: the server or an intermediary rejected the request size. This is not a DevOps Explorer upload limit. Refresh the destination before retrying.`:`${context} returned HTTP ${response.status}. Check access, branch policies, storage and service status; refresh before retrying.`);
+ if(!response.ok){
+  const ids=['x-vss-e2eid','x-tfs-session','x-ms-request-id','x-azure-ref'].map(name=>{
+   const value=response.headers.get(name);return value&&/^[a-zA-Z0-9._:/+=-]{1,200}$/.test(value)?name+'='+value:null;
+  }).filter(Boolean);
+  await response.body?.cancel().catch(()=>{});
+  const detail=ids.length?' Request identifiers: '+ids.join('; ')+'.':'';
+  throw Error((response.status===413?`${context} returned HTTP 413: the server or an intermediary rejected the request size. This is not a DevOps Explorer upload limit. Refresh the destination before retrying.`:`${context} returned HTTP ${response.status}. Check access, branch policies, storage and service status; refresh before retrying.`)+detail);
+ }
  return response;
 }
 function lfsAction(action,remote,authorization){
@@ -182,11 +189,14 @@ async function builtInUpload(plan,{client,token,bearer,signal,progress=()=>{},us
   const advertised=rows.find(row=>row.toString().split(/[\0\n]/)[0].endsWith(' '+ref));
   if((advertised?.toString().slice(0,40)||ZERO)!==plan.head)throw Error('The advertised branch changed. Refresh and prepare again.');
   const sideband=capabilities.includes('side-band-64k'),command=Buffer.concat([packet(`${plan.head} ${commit} ${ref}\0report-status${sideband?' side-band-64k':''}\n`),Buffer.from('0000')]);
+  // Match Git's small-request buffering convention; this selects framing, never an upload quota.
+  const requestSize=command.length+packSize,chunked=requestSize>1024*1024;
+  progress({phase:'uploading',bytes:0,total:packSize,message:'Starting repository pack upload…',detail:`Repository pack: ${packSize} bytes; ${objects.size} objects; HTTP framing: ${chunked?'chunked':'Content-Length'}.`});
   let sent=0,last=0;const body=Readable.from((async function*(){yield command;for await(const chunk of createReadStream(pack)){
    signal?.throwIfAborted();sent+=chunk.length;if(Date.now()-last>700||sent===packSize){last=Date.now();progress({phase:'uploading',bytes:sent,total:packSize,message:`Sending repository pack: ${sent} / ${packSize} bytes…`});}yield chunk;
   }})());
   outgoing=body;
-  const result=await http(transport,remote+'/git-receive-pack',{method:'POST',signal,headers:{Authorization:authorization,'Content-Type':'application/x-git-receive-pack-request',Accept:'application/x-git-receive-pack-result','Content-Length':String(command.length+packSize)},body,duplex:'half'});
+  const result=await http(transport,remote+'/git-receive-pack',{method:'POST',signal,headers:{Authorization:authorization,'Content-Type':'application/x-git-receive-pack-request',Accept:'application/x-git-receive-pack-result',...(!chunked?{'Content-Length':String(requestSize)}:{})},body,duplex:'half'},`Repository pack upload (${packSize} bytes; ${objects.size} objects; ${chunked?'chunked':'Content-Length'})`);
   let status;
   if(sideband){
    const statusParts=[],fatal=[];

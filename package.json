@@ -1,6 +1,6 @@
 {
   "name": "devops-explorer",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "A transparent, open-source two-pane file uploader for Azure DevOps.",
   "author": "Engin Soysal",
   "license": "MIT",
@@ -37,7 +37,8 @@
   },
   "overrides": {
     "minimatch": "^11.0.8",
-    "tar": "^8.0.2"
+    "tar": "^8.0.2",
+    "@electron/asar": "4.3.4"
   },
   "build": {
     "appId": "io.github.enginsoysal.devopsexplorer",

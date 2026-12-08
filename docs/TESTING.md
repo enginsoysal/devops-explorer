@@ -174,3 +174,13 @@ Results for the multi-gigabyte run and published package are recorded after comp
 - ZIP size: **158,789,072 bytes**. SHA-256: `70cfe5339c5e25a93a267f4ceb9f6774c7e3291327d71b58880888bb628fc1ff`.
 
 Windows executables remain unsigned. Synthetic remote LFS fixtures may remain unreferenced for service retention/inspection; no production branch was changed by the multi-gigabyte object-only test.
+
+## 0.4.2 validation
+
+- A real local HTTP server verifies actual chunked framing for a multi-megabyte repository-pack POST, correct packet/pack bytes, one successful branch update, and no retry/branch change after simulated HTTP 413. Existing small-pack and LFS framing tests remain.
+- `node scripts/many-files-azure-smoke.cjs` uses explicitly authorized DEX_TEST_ORG / sandbox DEX_TEST_PROJECT values. It generates 2,880 files totaling 780 MiB with roughly 48% incompressible data, sends one large ordinary pack without LFS, verifies all remote blob IDs and three binary read-backs, and removes local fixtures. Synthetic remote data remains in the dedicated sandbox repository.
+- Real Azure results and published-package checks are recorded after completion. This test does not upload customer data or independently reproduce a rejection in the user's organization.
+
+Local 0.4.2 Azure regression on 2026-12-08: **passed** with 2,880 files totaling 780 MiB, one **394,149,620-byte chunked pack**, 2,920 Git objects, all 2,880 remote blob IDs, three byte-for-byte read-backs, and confirmed commit `fa694694`. The app did not use LFS for that fixture. This validates the reported scale in the authorized sandbox, without claiming to reproduce the original organization/proxy rejection.
+
+After the packaging dependency update, fresh npm ci, all 34 tests, production build, npm audit (zero reported vulnerabilities), and the unpacked executable desktop/browser smoke passed locally. No audit threshold was relaxed. Published-package checks follow after tagging.

@@ -1,9 +1,11 @@
-# DevOps Explorer 0.4.1
+# DevOps Explorer 0.4.2
 
-Fixes an LFS framing error in 0.4.0: when Azure requests chunked transfer, the built-in uploader now honors that request instead of forcing Content-Length. The HTTP client generates the wire framing; no installed Git/Git LFS tool is used. No application-defined upload size/count limit is added.
+Fixes the ordinary repository-pack path separately from the LFS fix in 0.4.1. Large smart-HTTP pack requests now use chunked framing, following Git's small-request buffering convention. Small requests retain Content-Length. The 1 MiB threshold selects framing and is not an upload-size limit.
 
-Verbose logs identify the LFS object, size, HTTP framing, and upload request receiving HTTP 413. A server/intermediary can still reject request size; streamed bytes do not mean the upload was accepted. No automatic retry follows an uncertain result.
+Verbose details and errors now identify repository pack size, object count, HTTP framing, and available allowlisted service correlation IDs. Authentication headers and response bodies are not logged.
 
-Opening/closing About during an active upload is covered by a regression test and does not interrupt the transfer or start an update check automatically. Existing copyable/default-collapsed verbose logs, Auto-scroll, identity auditing, MIT source and clean portable root remain.
+A selection containing thousands of small files can create a large ordinary pack even when LFS succeeds. Chunked framing improves compatibility but cannot override an actual Azure/proxy policy. A 413 alone does not establish a file-count cap or prove which system rejected the request.
 
-Extract the complete ZIP into a fresh folder. Windows binaries remain unsigned; checksums verify integrity rather than publisher identity.
+Selections remain one atomic commit. No forced LFS migration, automatic retry, extra Git/Git LFS install, or application-defined upload size/count limit is introduced.
+
+Extract the complete ZIP into a fresh folder. Windows builds remain unsigned; checksums verify integrity rather than publisher identity. Source remains MIT licensed.

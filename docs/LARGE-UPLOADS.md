@@ -1,6 +1,6 @@
 # Large installers, packages, and folders
 
-DevOps Explorer 0.4.1 has **no application-defined maximum file size, selection size, or file count**. Azure permissions, repository/transfer policies, network availability, filesystem limits, and available local resources still apply.
+DevOps Explorer 0.4.2 has **no application-defined maximum file size, selection size, or file count**. Azure permissions, repository/transfer policies, network availability, filesystem limits, and available local resources still apply.
 
 ## Built-in upload engine
 
@@ -33,3 +33,13 @@ Protocol references: [Git pack format](https://git-scm.com/docs/gitformat-pack),
 The LFS uploader honors a server action requesting chunked HTTP transfer. Version 0.4.0 incorrectly replaced that request with Content-Length; 0.4.1 corrects the framing without adding any upload-size restriction. Unknown transfer encodings are rejected, and supplied framing headers are not blindly forwarded. Logs identify the LFS object, declared size, selected framing, and which request received HTTP 413. A 413 means the server or an intermediary rejected request size; it does not identify a specific service policy or prove a DevOps Explorer limit. Local bytes streamed are not server acceptance.
 
 Opening/closing About changes only renderer UI state. A regression test keeps an upload pending while About is opened/closed and then confirms it succeeds. About does not cancel uploads or check for updates automatically. Server/proxy policies can still reject correctly framed requests; no automatic retry is made.
+
+## Repository packs and many small files (0.4.2)
+
+The repository pack is a different request from an LFS object PUT. A selection of many individually small files may still create a large ordinary Git pack, even when LFS works correctly. A 780 MiB selection compressing to a roughly 393 MB pack is not evidence that 2,880 files exceeds a file-count limit.
+
+Versions through 0.4.1 always set Content-Length for the smart-HTTP receive-pack POST. Version 0.4.2 uses chunked framing above 1 MiB, matching Git's small-request buffering convention; smaller requests retain Content-Length. This is an HTTP framing choice, not a maximum upload size. It does not split a selection into multiple commits, force files into LFS, retry automatically, or bypass a server/proxy policy. Both flows still need a successful server result and final branch-head verification.
+
+Verbose details identifies pack size, object count and framing. Rejections identify the repository-pack request and include available allowlisted service correlation identifiers. No response body or authentication header is logged. A correctly framed request may still be rejected by an actual service/intermediary size policy; the UI alone cannot establish which system imposed it.
+
+Reference: [Git http.postBuffer and chunked requests](https://git-scm.com/docs/git-config.html#Documentation/git-config.txt-httppostBuffer).

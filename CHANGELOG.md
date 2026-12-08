@@ -7,6 +7,15 @@ All notable changes are documented here in English. Versions follow Semantic Ver
 - Refresh public screenshots with fictional demo data, add upload-review/diagnostic views, and provide a dedicated GitHub social-preview image.
 - Add a reproducible screenshot capture command and document image privacy and sharing setup.
 
+## 0.4.2 — 2026-12-08
+
+- Use chunked smart-HTTP framing for repository-pack requests above 1 MiB; retain fixed length for small requests without imposing an upload cap.
+- Identify pack size, object count and framing in transfer logs and HTTP rejection errors.
+- Include available allowlisted Azure/service correlation IDs while discarding error bodies without logging them.
+- Add real wire-framing/413 regression coverage and an opt-in 2,880-file/780 MiB sandbox test.
+- Preserve one atomic commit, exact branch concurrency, existing LFS choices and no automatic retries.
+- Update ASAR packaging and omit unused installer peers, retaining the existing strict dependency audit.
+
 ## 0.4.1 — 2026-12-04
 
 - Honor server-requested chunked framing for LFS PUT uploads instead of replacing it with Content-Length.
